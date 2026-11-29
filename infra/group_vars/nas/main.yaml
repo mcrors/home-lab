@@ -1,0 +1,12 @@
+# lib-pi-08 is a Raspberry Pi running Raspberry Pi OS, so it needs the same two
+# boot variables as the `pis` group. It is not in `pis`, because that group
+# drives the watchdog rollout, so `root_dir_migrate` would otherwise find both
+# of these undefined and fail after the rsync.
+boot_cmdline_path: "/boot/firmware/cmdline.txt"
+root_param_key: "root"
+
+# Overrides `end0` from group_vars/sbc. Raspberry Pi OS names the wired
+# interface eth0, confirmed on the host. Nothing reads this while
+# set_static_ip is excluded from this group, so it is here to stop the wrong
+# value being inherited later.
+net_interface: "eth0"
