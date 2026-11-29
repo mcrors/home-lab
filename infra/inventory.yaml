@@ -12,7 +12,8 @@
 # lib-pi-05.home      192.168.1.133   // 192.168.1.238
 # lib-pi-06.home      192.168.1.226   // 192.168.1.239
 # lib-pi-07.home                      // 192.168.1.240
-# lib-hp-01.home      192.168.1.96    // 192.168.1.241
+# lib-pi-08.home                      // 192.168.1.241
+# lib-hp-01.home      192.168.1.96
 # lib-nuc-01.home     192.168.1.169   // 192.168.1.242
 
 prometheus:
@@ -91,10 +92,27 @@ nucs:
     lib-nuc-01.home:
       static_ip: 192.168.1.242
 
+# The NAS. A child of `sbc` so that it picks up root_storage and
+# root_dir_migrate, which is how every other SBC here keeps / on an SSD.
+# `boot_mount` targets `potatoes` only, so it does not reach this host, and
+# being outside `pis` keeps it out of the watchdog rollout.
+#
+# It is deliberately excluded from the Set Static IP play in
+# playbooks/common.yaml. OpenMediaVault owns this host's network
+# configuration and deploys it through netplan itself, so set_static_ip would
+# write a second netplan file for the same interface. The static_ip below is
+# recorded for the DNS records and the Prometheus scrape list; omv-firstaid
+# applies it on the host.
+nas:
+  hosts:
+    lib-pi-08.home:
+      static_ip: 192.168.1.241
+
 sbc:
   children:
     pis:
     potatoes:
+    nas:
 
 all_nodes:
   children:

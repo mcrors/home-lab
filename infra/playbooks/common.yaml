@@ -47,8 +47,10 @@
 # `kubernetes` service endpoints for two to three minutes. Run this against one
 # control plane node at a time and wait for all three endpoints to come back
 # before the next, or a second node leaves etcd without quorum.
+# `nas` is excluded: OpenMediaVault owns that host's network config.
+# See the comment on the `nas` group in inventory.yaml.
 - name: Set Static IP
-  hosts: all_nodes
+  hosts: all_nodes:!nas
   become: true
   roles:
     - set_static_ip
