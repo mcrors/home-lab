@@ -1,0 +1,92 @@
+---
+
+# ----------------------------------------------------------
+# btrfs_scrub — scheduled checksum verification of the data drives
+# ----------------------------------------------------------
+# Installs the script, a oneshot service and a timer. See the script for what a
+# scrub does and why rsync is not a substitute.
+#
+# Monthly on the NAS, quarterly on the backup host. The difference is the bus:
+# the NAS reads its drives over SATA at a few hundred MB/s, the backup host
+# reads its over USB 2 at about 35 MB/s, which turns 6.6 TiB into roughly 57
+# hours.
+# ----------------------------------------------------------
+
+- name: Install btrfs-progs
+  apt:
+    name: btrfs-progs
+    state: present
+    update_cache: yes
+    cache_valid_time: 3600
+
+# Nothing to schedule on a host with no btrfs. Checked here rather than left to
+# the script so applying the role to the wrong host says so.
+- name: Find the mounted btrfs filesystems
+  command: findmnt -t btrfs -no TARGET
+  register: btrfs_scrub_found
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Fail if there are none
+  assert:
+    that:
+      - btrfs_scrub_found.stdout_lines | length > 0
+    fail_msg: >-
+      No mounted btrfs filesystems on this host, so there is nothing to scrub.
+      If the data drives should be mounted, run data_mounts first.
+    success_msg: "will scrub {{ btrfs_scrub_found.stdout_lines | join(', ') }}"
+    quiet: true
+  when: btrfs_scrub_paths | length == 0
+
+- name: Install the scrub script
+  template:
+    src: btrfs-scrub.sh.j2
+    dest: "{{ btrfs_scrub_script_path }}"
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install the service unit
+  template:
+    src: btrfs-scrub.service.j2
+    dest: "/etc/systemd/system/{{ btrfs_scrub_service_name }}.service"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload systemd
+
+- name: Install the timer unit
+  template:
+    src: btrfs-scrub.timer.j2
+    dest: "/etc/systemd/system/{{ btrfs_scrub_service_name }}.timer"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload systemd
+
+- name: Apply the unit files
+  meta: flush_handlers
+
+# Skipped under --check, where the units were never written, so systemd cannot
+# find the timer and the task would fail on a dry run.
+- name: Arm the timer
+  systemd:
+    name: "{{ btrfs_scrub_service_name }}.timer"
+    enabled: "{{ btrfs_scrub_timer_enabled | bool }}"
+    state: "{{ 'started' if btrfs_scrub_timer_enabled | bool else 'stopped' }}"
+  when: not ansible_check_mode
+
+- name: Show when the timer next fires
+  command: "systemctl list-timers {{ btrfs_scrub_service_name }}.timer --no-pager"
+  register: btrfs_scrub_timers
+  changed_when: false
+  check_mode: false
+  when:
+    - btrfs_scrub_timer_enabled | bool
+    - not ansible_check_mode
+
+- name: Report the timer schedule
+  debug:
+    msg: "{{ btrfs_scrub_timers.stdout_lines }}"
+  when: btrfs_scrub_timers is not skipped

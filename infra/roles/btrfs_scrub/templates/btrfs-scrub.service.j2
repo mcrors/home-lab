@@ -1,0 +1,16 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Verify every btrfs block against its checksum
+Documentation=file://{{ btrfs_scrub_script_path }}
+
+[Service]
+Type=oneshot
+ExecStart={{ btrfs_scrub_script_path }}
+# Hours on the NAS, days on a host whose drives are on USB 2.
+TimeoutStartSec=0
+Nice=19
+# The script also passes -c/-n to `btrfs scrub start`, which is what puts the
+# kernel's scrub workers in the idle class and is where nearly all the I/O
+# happens. This sets the same class on the script process, so the unit says
+# what it means rather than reporting the default.
+IOSchedulingClass=idle

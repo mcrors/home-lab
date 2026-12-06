@@ -1,0 +1,32 @@
+---
+
+# Which filesystems to scrub. Empty means discover them at run time: every
+# mounted btrfs filesystem on the host.
+#
+# Discovery rather than a list, because the paths are not stable or
+# predictable. On lib-pi-08 OpenMediaVault mounts each drive at
+# /srv/dev-disk-by-uuid-<uuid>, so a replaced drive changes the path, and on
+# lib-pi-07 they are /mnt/disk1 and /mnt/disk2. Discovery covers both and needs
+# no update when a drive is swapped. Both hosts run ext4 on root, so this finds
+# exactly the data drives.
+#
+# Note the mergerfs pool is not scrubbable and is not a candidate: scrub works
+# on a btrfs filesystem, and the pool is FUSE sitting on top of several.
+btrfs_scrub_paths: []
+
+# Monthly by default. lib-pi-07 overrides this to quarterly, because its drives
+# are on USB 2 and reading 6.6 TiB at about 35 MB/s takes roughly 57 hours;
+# monthly would mean scrubbing 8% of the time.
+btrfs_scrub_on_calendar: "monthly"
+btrfs_scrub_randomized_delay: "2h"
+
+# Idle I/O class, so the scrub only uses capacity nothing else wants and the
+# nightly backup is never held up by it. 3 is idle, and 4 is the priority
+# within the class.
+btrfs_scrub_ioprio_class: 3
+btrfs_scrub_ioprio_classdata: 4
+
+btrfs_scrub_timer_enabled: true
+
+btrfs_scrub_script_path: "/usr/local/sbin/btrfs-scrub.sh"
+btrfs_scrub_service_name: "btrfs-scrub"

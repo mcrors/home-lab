@@ -1,0 +1,14 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Scheduled btrfs scrub
+
+[Timer]
+OnCalendar={{ btrfs_scrub_on_calendar }}
+RandomizedDelaySec={{ btrfs_scrub_randomized_delay }}
+# A scrub missed while the host was off runs on the next boot. Overlapping the
+# nightly backup is fine: the scrub runs in the idle I/O class.
+Persistent=true
+Unit={{ btrfs_scrub_service_name }}.service
+
+[Install]
+WantedBy=timers.target

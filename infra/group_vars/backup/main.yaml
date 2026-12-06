@@ -12,3 +12,9 @@ data_mounts:
     path: /mnt/disk1
   - label: backup2
     path: /mnt/disk2
+
+# Quarterly rather than the monthly default. These drives are on USB 2, where
+# reading the 6.6 TiB of allocated blocks at about 35 MB/s takes roughly 57
+# hours. Monthly would have it scrubbing 8% of the time. The USB 3 ports on
+# this host do not train, so this is the permanent speed, not a temporary one.
+btrfs_scrub_on_calendar: "quarterly"

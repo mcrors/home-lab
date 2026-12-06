@@ -1,0 +1,70 @@
+#!/bin/bash
+# {{ ansible_managed }}
+#
+# Read every allocated block on each btrfs filesystem and verify it against the
+# checksum stored when it was written.
+#
+# This is the only thing that finds bit-rot. rsync compares size and
+# modification time, so a corrupted file that still has both is skipped by
+# every backup run and the corruption is never overwritten. A scrub names the
+# bad file; the other copy is where it is repaired from.
+#
+# It detects but cannot repair data here. Metadata is DUP, two copies per
+# drive, so a bad metadata block is fixed from its twin. Data is single
+# profile, so the fix is to restore that one file from the other machine.
+set -uo pipefail
+
+{% if btrfs_scrub_paths | length > 0 %}
+PATHS=({{ btrfs_scrub_paths | map('quote') | join(' ') }})
+{% else %}
+mapfile -t PATHS < <(findmnt -t btrfs -no TARGET | sort -u)
+{% endif %}
+
+# Counted with printf and grep rather than bash's array-length expansion,
+# which opens with the two characters Jinja reads as the start of a comment
+# block, so the template will not render if you use it.
+count=$(printf '%s\n' "${PATHS[@]}" | grep -c .)
+
+if [ "$count" -eq 0 ]; then
+  echo "No btrfs filesystems mounted, nothing to scrub"
+  exit 0
+fi
+
+echo "=== $(date -Is) scrubbing $count filesystem(s): ${PATHS[*]} ==="
+
+failed=0
+
+# Sequentially, one filesystem at a time. On lib-pi-07 both drives share a
+# single USB 2 bus so running them together wins nothing, and on lib-pi-08
+# sequential keeps the PCIe link and the drives unhurried on a job that has all
+# month to finish.
+for p in "${PATHS[@]}"; do
+  echo "--- $(date -Is) $p ---"
+
+  # -B stays in the foreground so systemd tracks the real duration instead of
+  # reporting success the moment the kernel takes the job.
+  # -c/-n put it in the idle I/O class so the nightly backup always wins.
+  btrfs scrub start -B \
+    -c {{ btrfs_scrub_ioprio_class }} \
+    -n {{ btrfs_scrub_ioprio_classdata }} \
+    "$p"
+  rc=$?
+
+  btrfs scrub status "$p" | sed 's/^/  /'
+
+  if [ "$rc" -ne 0 ]; then
+    echo "FAILED: scrub of $p exited $rc"
+    failed=1
+  fi
+
+  # `btrfs scrub start` exits 0 even when it found and logged errors, so the
+  # status output is what has to be read.
+  if ! btrfs scrub status "$p" | grep -q "no errors found"; then
+    echo "ERRORS: $p reported checksum or read errors. Find the affected files"
+    echo "with 'dmesg | grep -i btrfs' and restore each from the other machine."
+    failed=1
+  fi
+done
+
+echo "=== $(date -Is) done, failed=$failed ==="
+exit "$failed"

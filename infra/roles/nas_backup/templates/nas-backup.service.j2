@@ -15,4 +15,8 @@ ExecStart={{ nas_backup_script_path }}
 # first run after a long outage is not, so do not cap it.
 TimeoutStartSec=0
 Nice=10
-IOSchedulingClass=idle
+# best-effort rather than idle so this outranks btrfs-scrub, which runs in the
+# idle class. Two jobs in the same class compete as equals, and the backup
+# should always win: it finishes in seconds, the scrub has all quarter.
+IOSchedulingClass=best-effort
+IOSchedulingPriority=5

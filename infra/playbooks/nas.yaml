@@ -50,3 +50,13 @@
     - ../vars/main.yaml
   tags:
     - nas_backup
+
+- name: Schedule btrfs scrubs on the data drives
+  hosts: nas:backup
+  become: true
+  roles:
+    - btrfs_scrub
+  vars_files:
+    - ../vars/main.yaml
+  tags:
+    - btrfs_scrub
