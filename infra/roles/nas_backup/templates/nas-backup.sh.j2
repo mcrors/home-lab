@@ -1,0 +1,43 @@
+#!/bin/bash
+# {{ ansible_managed }}
+#
+# Nightly pull of the NAS pool onto this host's backup pool.
+#
+# Pull rather than push, for two reasons. This host holds the credential, so
+# nothing that compromises the NAS can reach in and delete the backup. And this
+# host is the one that wakes on a schedule, so it does not need the NAS to wake
+# it.
+set -uo pipefail
+
+KEY={{ nas_backup_ssh_key }}
+SRC={{ nas_backup_source_user }}@{{ nas_backup_source_host }}:{{ nas_backup_source_path }}
+DEST={{ nas_backup_dest_path }}
+
+# Refuse to run if the pool is not mounted. Without this the destination path
+# would be a bare directory on the root filesystem and rsync would start
+# filling the SD card.
+if ! findmnt --mountpoint "{{ nas_backup_dest_path | regex_replace('/$', '') }}" >/dev/null; then
+  echo "ABORT: {{ nas_backup_dest_path }} is not a mount point; the pool is not up"
+  exit 1
+fi
+
+echo "=== $(date -Is) pulling $SRC -> $DEST ==="
+
+rsync -aHAX --numeric-ids --delete --max-delete={{ nas_backup_max_delete }} \
+  --partial --info=stats2 \
+  -e "ssh -i $KEY -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=30" \
+  --rsync-path="sudo rsync" \
+  "$SRC" "$DEST"
+rc=$?
+
+echo "=== $(date -Is) finished rc=$rc ==="
+
+# 25 is rsync's "--max-delete limit stopped deletions". The transfer itself may
+# have succeeded, but something deleted a lot on the NAS and that needs a human
+# before the backup follows suit.
+if [ "$rc" -eq 25 ]; then
+  echo "ABORT: more than {{ nas_backup_max_delete }} files would have been deleted."
+  echo "Nothing was deleted. Check what happened on the NAS before re-running."
+fi
+
+exit "$rc"

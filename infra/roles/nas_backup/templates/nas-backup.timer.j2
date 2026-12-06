@@ -1,0 +1,13 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Nightly NAS backup
+
+[Timer]
+OnCalendar={{ nas_backup_on_calendar }}
+RandomizedDelaySec={{ nas_backup_randomized_delay }}
+# Run a missed backup on the next boot rather than skipping the night.
+Persistent=true
+Unit={{ nas_backup_service_name }}.service
+
+[Install]
+WantedBy=timers.target

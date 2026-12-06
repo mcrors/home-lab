@@ -1,0 +1,126 @@
+---
+
+# ----------------------------------------------------------
+# nas_backup — nightly pull of the NAS pool onto this host
+# ----------------------------------------------------------
+# Installs the script, a oneshot service and a timer. The host wakes on the
+# timer, pulls from the NAS and goes back to idling.
+#
+# Pull rather than push. This host holds the SSH key, so nothing that
+# compromises the NAS can reach in and delete the backup, and the machine that
+# wakes on a schedule is the one that initiates, so the NAS does not need to
+# wake it.
+#
+# The transfer is the only copy management there is. There are no snapshots, so
+# the backup reflects the NAS as of the last run and nothing older is kept.
+# `--max-delete` is the guard against that reflecting a bulk loss.
+# ----------------------------------------------------------
+
+- name: Check the SSH key exists
+  stat:
+    path: "{{ nas_backup_ssh_key }}"
+  register: nas_backup_key
+
+- name: Fail if the SSH key is missing
+  assert:
+    that:
+      - nas_backup_key.stat.exists
+    fail_msg: >-
+      No SSH key at {{ nas_backup_ssh_key }}. Generate one here with
+      `ssh-keygen -t ed25519 -N "" -f {{ nas_backup_ssh_key }}` and add its
+      public half to {{ nas_backup_source_user }}@{{ nas_backup_source_host }}.
+      The key is deliberately held by this host rather than the NAS.
+    quiet: true
+
+- name: Install rsync
+  apt:
+    name: rsync
+    state: present
+    update_cache: yes
+    cache_valid_time: 3600
+
+- name: Install the backup script
+  template:
+    src: nas-backup.sh.j2
+    dest: "{{ nas_backup_script_path }}"
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install the service unit
+  template:
+    src: nas-backup.service.j2
+    dest: "/etc/systemd/system/{{ nas_backup_service_name }}.service"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload systemd
+
+- name: Install the timer unit
+  template:
+    src: nas-backup.timer.j2
+    dest: "/etc/systemd/system/{{ nas_backup_service_name }}.timer"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload systemd
+
+# The units have to be on disk and reloaded before enabling the timer, so flush
+# the handler here rather than at the end of the play.
+- name: Apply the unit files
+  meta: flush_handlers
+
+# Skipped under --check, where the unit files were never written, so systemd
+# cannot find the timer to enable and the task would fail on a dry run rather
+# than report what it would do.
+- name: Arm the timer
+  systemd:
+    name: "{{ nas_backup_service_name }}.timer"
+    enabled: "{{ nas_backup_timer_enabled | bool }}"
+    state: "{{ 'started' if nas_backup_timer_enabled | bool else 'stopped' }}"
+  when: not ansible_check_mode
+
+# ----------------------------------------------------------
+# Verify the path the timer will use actually works
+# ----------------------------------------------------------
+# Checks the key, the remote user and the remote sudo in one go, without
+# transferring anything. A timer that fires into a broken SSH path would
+# otherwise fail silently every night.
+
+- name: Check the NAS is reachable over the backup key
+  command: >-
+    ssh -i {{ nas_backup_ssh_key }} -o BatchMode=yes -o ConnectTimeout=15
+    -o StrictHostKeyChecking=accept-new
+    {{ nas_backup_source_user }}@{{ nas_backup_source_host }}
+    sudo test -d {{ nas_backup_source_path }}
+  register: nas_backup_reachable
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Report the result of the reachability check
+  assert:
+    that:
+      - nas_backup_reachable.rc == 0
+    fail_msg: >-
+      Could not reach {{ nas_backup_source_path }} on
+      {{ nas_backup_source_user }}@{{ nas_backup_source_host }} using
+      {{ nas_backup_ssh_key }}. The timer is installed but every run will fail.
+      Check the public key is in that user's authorized_keys and that it has
+      passwordless sudo. Error: {{ nas_backup_reachable.stderr | default('') | trim }}
+    success_msg: "{{ nas_backup_source_user }}@{{ nas_backup_source_host }}:{{ nas_backup_source_path }} is reachable"
+    quiet: true
+
+- name: Show when the timer next fires
+  command: "systemctl list-timers {{ nas_backup_service_name }}.timer --no-pager"
+  register: nas_backup_timers
+  changed_when: false
+  check_mode: false
+  when: nas_backup_timer_enabled | bool
+
+- name: Report the timer schedule
+  debug:
+    msg: "{{ nas_backup_timers.stdout_lines }}"
+  when:
+    - not ansible_check_mode
+    - nas_backup_timers is not skipped

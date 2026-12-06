@@ -1,0 +1,40 @@
+---
+
+# Where to pull from. Addressed by IP, taken from lib-pi-08's inventory entry
+# so there is one source of truth, and deliberately not by hostname: a DNS
+# failure would stop the backup silently, and this host's resolvers are the
+# cluster Pi-holes, which are down whenever the cluster is.
+nas_backup_source_host: "{{ hostvars['lib-pi-08.home'].static_ip }}"
+nas_backup_source_user: "hla"
+nas_backup_source_path: "/srv/mergerfs/data/"
+
+# Into the mergerfs pool, never into a branch. Writing to the pool is what lets
+# the create policy place each file, which is how a replacement drive absorbs
+# restored files.
+nas_backup_dest_path: "/mnt/pool/"
+
+# Passphraseless key, held by this host rather than the NAS. The puller holds
+# the credential so nothing that compromises the NAS can reach in and delete
+# the backup.
+nas_backup_ssh_key: "/home/hla/.ssh/id_ed25519_backup"
+
+# Abort the run rather than mirror a bulk deletion.
+#
+# `--delete` is wanted: the backup should reflect the NAS, and deletions here
+# are deliberate. The case it does not cover is losing a lot at once, from a
+# bad *arr configuration, a filesystem going bad, or ransomware, where the next
+# run would faithfully delete the only other copy. A deliberate tidy-up is a
+# handful of files and passes; thousands stops the run. rsync exits 25 when it
+# trips, which the service reports as a failure.
+nas_backup_max_delete: 500
+
+# systemd OnCalendar. Persistent so a run missed while the host was off fires
+# on the next boot instead of being skipped.
+nas_backup_on_calendar: "03:00"
+nas_backup_randomized_delay: "15m"
+
+# Set false to install the script and unit without arming the timer.
+nas_backup_timer_enabled: true
+
+nas_backup_script_path: "/usr/local/sbin/nas-backup.sh"
+nas_backup_service_name: "nas-backup"

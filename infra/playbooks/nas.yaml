@@ -40,3 +40,13 @@
     - ../vars/main.yaml
   tags:
     - mergerfs_pool
+
+- name: Install the nightly backup pull
+  hosts: backup
+  become: true
+  roles:
+    - nas_backup
+  vars_files:
+    - ../vars/main.yaml
+  tags:
+    - nas_backup

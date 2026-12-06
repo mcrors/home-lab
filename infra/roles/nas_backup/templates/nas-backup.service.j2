@@ -1,0 +1,18 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Pull the NAS pool onto the backup pool
+Documentation=file://{{ nas_backup_script_path }}
+# The pool must be up. mergerfs_pool puts x-systemd.requires on every branch,
+# so this transitively requires the branch mounts too.
+RequiresMountsFor={{ nas_backup_dest_path }}
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart={{ nas_backup_script_path }}
+# A full run is many hours over USB 2. Nightly deltas are minutes, but the
+# first run after a long outage is not, so do not cap it.
+TimeoutStartSec=0
+Nice=10
+IOSchedulingClass=idle
