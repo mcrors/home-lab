@@ -1,4 +1,4 @@
-Status: needs-info
+Status: ready-for-agent
 Blocked by: 04
 
 # 03: Scrape lib-pi-07 and lib-pi-08
@@ -22,3 +22,19 @@ lib-pi-06 is up.
 
 - `node_exporter` answering on both hosts
 - Both appear as targets in Prometheus
+
+### 2026-12-06 — the needs-info is answered, and one stale target removed
+
+**One pass, after lib-pi-06 is up.** Rory's stated goal is to get things working
+one at a time without creating future work, and he does not mind having no
+metrics until the cluster is back. Running `node_exporter` now and the scrape
+list later would be two passes over the same playbook for no benefit, so this
+waits on issue 04 and then runs whole.
+
+`prometheus.yml.j2` had a hardcoded `lib-hp-01.home:9100` target sitting outside
+the inventory loop, left there because the old NAS was not an Ansible-managed
+node. It is now a permanent scrape failure, so it is removed. Nothing replaces
+it: `all_nodes` already contains `lib-pi-07.home` and `lib-pi-08.home`, verified
+with `ansible-inventory --graph all_nodes`, so the existing loop covers both.
+
+That means this ticket needs no repo change at all. It is a playbook run.

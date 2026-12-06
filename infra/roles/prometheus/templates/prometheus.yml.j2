@@ -12,7 +12,6 @@ scrape_configs:
           {% for host in groups['all_nodes'] %}
           - '{{ host }}:9100'  # Use the hostname instead of the IP
           {% endfor %}
-          - 'lib-hp-01.home:9100'  # manually adding this node as it doesn't play well with the ansible role
 
   - job_name: 'kubelet-cadvisor'
     scheme: https
