@@ -621,12 +621,13 @@ repo. The repo now declares `nfs://192.168.1.241:/longhorn-backup`, so re-run
 the chart:
 
 ```sh
-cd infra && ansible-playbook playbooks/longhorn.yaml --limit localhost
+cd infra && ansible-playbook playbooks/longhorn.yaml --tags longhorn_chart
 ```
 
-`longhorn.yaml` carries no tags, so `--limit localhost` is what narrows it to
-the chart play. The three plays before it target `nucs` and `longhorn` and skip
-with no hosts matched.
+The tag matters. The three plays before the chart play run LVM operations
+against live storage disks, and they are untagged, so this skips them.
+`--limit localhost` is not an alternative: localhost is not in the inventory,
+so the limit matches nothing and ansible-playbook aborts.
 
 Then check the `backuptargets` command above again. Helm does not reliably
 rewrite an existing `BackupTarget` custom resource, so if it still names `.96`,
