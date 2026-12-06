@@ -1,0 +1,94 @@
+---
+
+# ----------------------------------------------------------
+# data_mounts — mount the pool member filesystems
+# ----------------------------------------------------------
+# Mounts the individual drives that a mergerfs pool is later built from. One
+# filesystem per drive, each mounted at its own path, each independent of the
+# others.
+#
+# This role never creates a filesystem. Formatting destroys whatever is on the
+# disk, and on a backup host that disk may be the only remaining copy of
+# something. The wipe-and-format procedure stays manual and is documented in
+# infra/README.md. If a filesystem with the expected label is missing, the role
+# fails and says so rather than helpfully making one.
+# ----------------------------------------------------------
+
+- name: Nothing to do without a list of filesystems
+  meta: end_host
+  when: data_mounts | length == 0
+
+- name: Check for a filesystem with each expected label
+  command: "blkid -L {{ item.label }}"
+  loop: "{{ data_mounts }}"
+  loop_control:
+    label: "{{ item.label }}"
+  register: data_mounts_found
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Fail on any label that has no filesystem
+  assert:
+    that:
+      - item.rc == 0
+      - item.stdout | length > 0
+    fail_msg: >-
+      No filesystem labelled '{{ item.item.label }}' on this host. This role
+      does not format disks. Wipe and format the drive by hand, following
+      infra/README.md, with `mkfs.{{ data_mounts_fstype }} -L
+      {{ item.item.label }} /dev/sdX`, then run this again.
+    success_msg: "{{ item.item.label }} is {{ item.stdout | trim }}"
+  loop: "{{ data_mounts_found.results }}"
+  loop_control:
+    label: "{{ item.item.label }}"
+
+# Two filesystems sharing a label makes LABEL= ambiguous and which one gets
+# mounted is then down to probe order. Catch it here rather than discover it
+# as a pool branch that holds the wrong data.
+- name: Fail if any label matches more than one filesystem
+  assert:
+    that:
+      - item.stdout_lines | length == 1
+    fail_msg: >-
+      Label '{{ item.item.label }}' matches more than one filesystem:
+      {{ item.stdout_lines | join(', ') }}. Relabel one of them with
+      `btrfs filesystem label <mountpoint> <newlabel>`.
+  loop: "{{ data_mounts_found.results }}"
+  loop_control:
+    label: "{{ item.item.label }}"
+
+- name: Create the mount points
+  file:
+    path: "{{ item.path }}"
+    state: directory
+    mode: "0755"
+  loop: "{{ data_mounts }}"
+  loop_control:
+    label: "{{ item.path }}"
+
+- name: Mount each filesystem and record it in fstab
+  mount:
+    path: "{{ item.path }}"
+    src: "LABEL={{ item.label }}"
+    fstype: "{{ data_mounts_fstype }}"
+    opts: "{{ data_mounts_opts }}"
+    passno: "{{ data_mounts_passno }}"
+    state: mounted
+  loop: "{{ data_mounts }}"
+  loop_control:
+    label: "{{ item.path }}"
+
+- name: Report what is mounted
+  command: "findmnt -no SOURCE,TARGET,SIZE,AVAIL {{ item.path }}"
+  loop: "{{ data_mounts }}"
+  loop_control:
+    label: "{{ item.path }}"
+  register: data_mounts_state
+  changed_when: false
+  check_mode: false
+
+- name: Show the mounted filesystems
+  debug:
+    msg: "{{ data_mounts_state.results | map(attribute='stdout') | map('trim') | list }}"
+  when: not ansible_check_mode

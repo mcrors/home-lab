@@ -1,0 +1,23 @@
+---
+
+# The filesystems to mount, as a list of {label, path}. Set per host or group;
+# the role does nothing with an empty list.
+#
+# Filesystems are named by LABEL, not UUID, and that is deliberate. This is a
+# no-RAID pool, so a drive failing and being replaced is an expected event, not
+# an incident. A UUID is unique to the filesystem and changes when the
+# replacement is formatted, which would mean editing the repo as part of every
+# disk swap. A label is a property you choose, so formatting the replacement
+# with the same label is all the swap needs.
+data_mounts: []
+
+data_mounts_fstype: "btrfs"
+
+# `nofail` matters here for the same reason as the labels. With no parity, one
+# drive can be dead or pulled while the rest of the machine is expected to keep
+# working. Without it systemd waits on the missing device and the host does not
+# finish booting, which turns a lost drive into a lost host.
+data_mounts_opts: "defaults,noatime,nofail"
+
+# btrfs has no boot-time fsck to order, so there is no pass to assign.
+data_mounts_passno: 0

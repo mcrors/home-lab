@@ -20,3 +20,23 @@
     - ../vars/main.yaml
   tags:
     - sata_hat
+
+- name: Mount the backup pool member filesystems
+  hosts: backup
+  become: true
+  roles:
+    - data_mounts
+  vars_files:
+    - ../vars/main.yaml
+  tags:
+    - data_mounts
+
+- name: Union the backup drives into one pool
+  hosts: backup
+  become: true
+  roles:
+    - mergerfs_pool
+  vars_files:
+    - ../vars/main.yaml
+  tags:
+    - mergerfs_pool

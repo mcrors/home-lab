@@ -1,0 +1,14 @@
+---
+
+# The two 10TB drives recovered from lib-hp-01, the dead NAS. They are not
+# mirrored: they are independent btrfs filesystems that data_mounts mounts and
+# mergerfs_pool then unions. Losing one loses the files that happened to be on
+# it, and those are restored from the NAS.
+#
+# Named by label rather than UUID so replacing a dead drive needs no repo
+# change. See roles/data_mounts/defaults.
+data_mounts:
+  - label: backup1
+    path: /mnt/disk1
+  - label: backup2
+    path: /mnt/disk2

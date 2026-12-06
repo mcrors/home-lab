@@ -1,0 +1,108 @@
+---
+
+# ----------------------------------------------------------
+# mergerfs_pool — union the pool member filesystems into one tree
+# ----------------------------------------------------------
+# mergerfs is a FUSE union filesystem. It presents several directories as one,
+# per whole file rather than per block, so a given file lives entirely on one
+# branch. Nothing is striped and nothing is mirrored: losing a branch loses the
+# files that happened to be on it and leaves the rest readable.
+#
+# Expects data_mounts to have mounted the branches first.
+#
+# `x-systemd.requires` on every branch is load-bearing, and it is worth being
+# explicit about why, because it looks like it contradicts the `nofail` that
+# data_mounts puts on the branches.
+#
+# If a branch's directory exists but nothing is mounted on it, mergerfs does
+# not complain. It treats the empty directory as a perfectly good branch and
+# starts writing new files into it, which means writing onto whatever
+# filesystem that path belongs to. On this host that is the root filesystem on
+# a 29.7G SD card, so a backup run would fill the card and take the machine
+# down.
+#
+# `x-systemd.requires` makes the pool refuse to mount unless every branch
+# mounted first. Together with `nofail` on the branches the behaviour on a dead
+# drive is: the host boots, the surviving branches mount, the pool does not,
+# nothing is written to the SD card, and the failure is loud rather than
+# quietly corrupting the backup.
+# ----------------------------------------------------------
+
+- name: Nothing to do without branches
+  meta: end_host
+  when: mergerfs_pool_branches | length == 0
+
+- name: Install mergerfs
+  apt:
+    name: mergerfs
+    state: present
+    update_cache: yes
+    cache_valid_time: 3600
+
+# The same hazard as above, caught at run time rather than left to systemd.
+# Mounting the pool over an unmounted branch would start writing to the root
+# filesystem, so refuse before creating anything.
+- name: Check every branch is a mount point, not a bare directory
+  command: "findmnt --mountpoint {{ item }}"
+  loop: "{{ mergerfs_pool_branches }}"
+  register: mergerfs_pool_branch_check
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Fail on any branch that is not mounted
+  assert:
+    that:
+      - item.rc == 0
+    fail_msg: >-
+      '{{ item.item }}' is not a mount point. mergerfs would accept the bare
+      directory as a branch and write into it, which lands on the root
+      filesystem. Run the data_mounts role first, or find out why that
+      filesystem is missing.
+    quiet: true
+  loop: "{{ mergerfs_pool_branch_check.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+
+- name: Create the pool mount point
+  file:
+    path: "{{ mergerfs_pool_path }}"
+    state: directory
+    mode: "0755"
+
+- name: Mount the pool and record it in fstab
+  mount:
+    path: "{{ mergerfs_pool_path }}"
+    src: "{{ mergerfs_pool_branches | join(':') }}"
+    fstype: fuse.mergerfs
+    opts: >-
+      {{
+        (
+          ['defaults', 'allow_other']
+          + ['category.create=' ~ mergerfs_pool_create_policy]
+          + ['minfreespace=' ~ mergerfs_pool_minfreespace]
+          + ['cache.files=' ~ mergerfs_pool_cache_files]
+          + mergerfs_pool_extra_opts
+          + (mergerfs_pool_branches | map('regex_replace', '^', 'x-systemd.requires=') | list)
+        ) | join(',')
+      }}
+    passno: 0
+    state: mounted
+
+- name: Read back what mergerfs is actually running with
+  shell: |
+    set -o pipefail
+    ps -eo args | grep -m1 '^[/a-z]*mergerfs ' | tr ',' '\n'
+  args:
+    executable: /bin/bash
+  register: mergerfs_pool_live
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Show the live options
+  debug:
+    msg: "{{ mergerfs_pool_live.stdout_lines | map('trim') | reject('equalto', '') | list }}"
+  when:
+    - not ansible_check_mode
+    - mergerfs_pool_live.stdout | default('') | length > 0

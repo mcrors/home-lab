@@ -1,0 +1,31 @@
+---
+
+mergerfs_pool_path: "/mnt/pool"
+
+# The branches, defaulting to whatever data_mounts was given so the drive list
+# lives in one place. Override only to pool a subset.
+mergerfs_pool_branches: "{{ data_mounts | default([]) | map(attribute='path') | list }}"
+
+# Most free space: each new file goes to the branch with the most room.
+#
+# Chosen over `epmfs` (existing path, most free space) because it keeps the
+# drives level and makes a replacement drive absorb restored files
+# predictably. The trade is which files a dead drive takes with it: `mfs`
+# scatters, so you lose some episodes from many shows, where `epmfs` keeps a
+# show together and loses it whole.
+mergerfs_pool_create_policy: "mfs"
+
+# Floor of free space a branch must have before the create policy will pick
+# it. Above mergerfs's own 4G default so a large file is never started on a
+# branch that cannot finish it.
+mergerfs_pool_minfreespace: "50G"
+
+# Page caching through mergerfs. `off` is mergerfs's own default and the safe
+# choice for consistency.
+mergerfs_pool_cache_files: "off"
+
+# Extra options appended verbatim. The NAS needs `noforget` and
+# `inodecalc=path-hash` because it re-exports its pool over NFS, which
+# otherwise hands clients stale file handles. This host is only ever read and
+# written locally by rsync, so it needs neither.
+mergerfs_pool_extra_opts: []
