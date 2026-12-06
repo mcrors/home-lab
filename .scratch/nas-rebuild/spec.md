@@ -61,6 +61,13 @@ and network configuration live in OMV's own database, not this repo. It also
 owns `/etc/ssh/sshd_config` through salt, so anything `common` sets there has
 to be set in the OMV UI as well or it reverts.
 
+## Settled
+
+**lib-pi-07 stays powered on.** The phrase "wakes each night to rsync" was
+about the timer, not suspend-to-RAM. It runs 24/7, which is what the pull-based
+backup needs: the puller has to be awake at 03:00. That also makes a
+reachability monitor meaningful rather than a source of constant false alarms.
+
 ## Open work
 
 See `issues/`.
