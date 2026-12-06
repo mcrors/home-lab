@@ -1,5 +1,4 @@
 Status: ready-for-agent
-Blocked by: 01
 
 # 10: Add uptime-kuma monitors for lib-pi-07 and lib-pi-08
 
@@ -28,3 +27,18 @@ a ping.
 
 - Both hosts appear in uptime-kuma
 - Stopping the NFS server on lib-pi-08 trips the NFS monitor
+
+### 2026-12-06 — the NFS export now exists to monitor
+
+Issue 01 is done on the server side. The export to check is
+`192.168.1.241:/export/media`, with `/export/downloads` and
+`/export/transmission` alongside it. uptime-kuma has no NFS monitor type, so
+this is either a TCP check on 2049 or a port check plus a script. A TCP check
+on 2049 proves `nfs-server` is listening, which is strictly more than ping
+tells you and strictly less than proving the export resolves.
+
+### 2026-12-06 — unblocked
+
+Issue 01 is resolved and all three exports are confirmed mountable read-write.
+The export to monitor is `192.168.1.241:/media` as a v4 client sees it; the
+`/export/` prefix in the earlier note applies only to v3.

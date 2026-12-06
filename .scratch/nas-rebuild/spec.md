@@ -40,6 +40,11 @@ a lost drive loses its own files and leaves the rest readable.
   c6fd1e1, b7266d4, d790bb1.
 - Nightly backup armed at 03:00, pulling NAS to backup. A no-op run takes 8
   seconds. Scrubs scheduled monthly on the NAS, quarterly on the backup.
+- Exported `media`, `downloads` and `transmission` over NFS from lib-pi-08 and
+  verified them from a Linux client: all three mount read-write and accept
+  writes as uid 1000. An unqualified mount negotiates NFSv4.2, under which the
+  paths are `/media`, `/downloads` and `/transmission`, unchanged from the old
+  NAS. Issue 01.
 
 ## Constraints carried forward
 
