@@ -1,0 +1,22 @@
+---
+
+# The data layer: the NAS (lib-pi-08) and its backup target (lib-pi-07).
+#
+# Deliberately separate from common.yaml, which is about what every node needs.
+# These plays are about what these two hosts are for.
+#
+# Not everything on these hosts lives here. lib-pi-08 runs OpenMediaVault,
+# which keeps the mergerfs pool, the shared folders, the NFS exports and the
+# network configuration in its own database. Driving that from Ansible means
+# omv-rpc calls against an undocumented interface, so OMV owns it and this
+# playbook does not. See docs/ for what is configured where.
+
+- name: Enable the SATA HAT's PCIe link
+  hosts: nas
+  become: true
+  roles:
+    - sata_hat
+  vars_files:
+    - ../vars/main.yaml
+  tags:
+    - sata_hat

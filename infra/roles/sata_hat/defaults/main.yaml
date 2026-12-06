@@ -1,0 +1,13 @@
+---
+
+# The Raspberry Pi firmware config. Note this is config.txt, not the
+# cmdline.txt that root_dir_migrate edits through boot_cmdline_path.
+sata_hat_config_path: "/boot/firmware/config.txt"
+
+# Reboot the host when config.txt changes.
+#
+# Off by default. The setting only takes effect on a reboot, and this host
+# serves the cluster's media shares over NFS, so the moment is yours to pick.
+# When a reboot is outstanding the role says so and skips its verification
+# rather than failing on a link that cannot be up yet.
+sata_hat_reboot: false

@@ -1,0 +1,122 @@
+---
+
+# ----------------------------------------------------------
+# sata_hat — enable the PCIe link the Radxa Penta SATA HAT sits on
+# ----------------------------------------------------------
+# The HAT carries a JMicron JMB585 SATA controller on the Pi 5's external
+# PCIe x1 link. That link ships disabled, so without this setting the
+# controller and every drive behind it are invisible to Linux: nothing in
+# lspci, nothing in lsblk.
+#
+# One setting is enough, which is worth stating because Radxa's own guide and
+# most write-ups also list `dtoverlay=pcie-32bit-dma-pi5` unconditionally. The
+# on-board overlay README describes that overlay as forcing 32-bit DMA "at the
+# expense of having to bounce buffers", meaning the kernel copies every
+# transfer through a staging area, which costs CPU and memory bandwidth on a
+# machine whose whole job is moving bulk data. Radxa presents it as a fix for
+# drives not being detected. They were detected without it on lib-pi-08, so it
+# stays out. Add it only if drives stop appearing after a kernel update.
+#
+# pciex1_gen is left at the firmware default of 2. Gen 3 is not certified on
+# the Pi 5, and three 5400rpm drives at about 140MB/s each come to 420MB/s
+# against roughly 500MB/s usable on Gen 2.
+#
+# The authority on these parameters is /boot/firmware/overlays/README on the
+# host, searchable for `pciex1`, not Radxa's guide. The README documents
+# `pciex1` as taking `on` with a default of `off`; Radxa writes the bare
+# `dtparam=pciex1`.
+# ----------------------------------------------------------
+
+- name: Read the board model
+  slurp:
+    src: /proc/device-tree/model
+  register: sata_hat_model
+
+# Fail loudly on the wrong board rather than writing a Pi 5 only parameter
+# into some other machine's boot config, where it would be ignored silently
+# and the drives would stay missing with no clue why.
+- name: Assert this is a Pi 5
+  assert:
+    that:
+      - "'Raspberry Pi 5' in (sata_hat_model.content | b64decode)"
+    fail_msg: >-
+      dtparam=pciex1 is a BCM2712 parameter and this host reports
+      '{{ (sata_hat_model.content | b64decode) | trim }}'.
+    success_msg: "{{ (sata_hat_model.content | b64decode) | trim }}"
+
+- name: Enable the external PCIe link
+  blockinfile:
+    path: "{{ sata_hat_config_path }}"
+    marker: "# {mark} ANSIBLE MANAGED: sata_hat"
+    insertafter: '^\[all\]'
+    block: |
+      # The Radxa Penta SATA HAT's JMB585 controller is invisible to Linux
+      # until the external PCIe link is on. Default is off. pciex1_gen is
+      # deliberately left at its default of 2; see roles/sata_hat.
+      dtparam=pciex1=on
+  register: sata_hat_config
+
+# ----------------------------------------------------------
+# Reboot, only when asked
+# ----------------------------------------------------------
+
+- name: Reboot to bring up the PCIe link
+  reboot:
+    reboot_timeout: 300
+    msg: "Rebooting to enable the external PCIe link for the SATA HAT"
+  when:
+    - sata_hat_config.changed
+    - sata_hat_reboot | bool
+
+- name: Report that a reboot is outstanding
+  debug:
+    msg: >-
+      config.txt was changed but this host was not rebooted, so the PCIe link
+      is still down and the drives are still invisible. Reboot it, or re-run
+      with -e sata_hat_reboot=true. Verification below is skipped until then.
+  when:
+    - sata_hat_config.changed
+    - not (sata_hat_reboot | bool)
+
+# ----------------------------------------------------------
+# Verify the link actually came up
+# ----------------------------------------------------------
+# Skipped while a reboot is outstanding, since the link cannot be up yet and
+# failing there would report a problem that does not exist.
+
+- name: Look for the SATA controller on the PCIe bus
+  command: lspci -d ::0106
+  register: sata_hat_lspci
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: not (sata_hat_config.changed and not (sata_hat_reboot | bool))
+
+- name: Assert the SATA controller is present
+  assert:
+    that:
+      - sata_hat_lspci.rc == 0
+      - sata_hat_lspci.stdout | length > 0
+    fail_msg: >-
+      No SATA controller on the PCIe bus. The link is enabled in
+      {{ sata_hat_config_path }} but nothing answered. Check the HAT is seated
+      on the GPIO header and powered, then look at
+      `dmesg | grep -i brcm-pcie` for the link training result.
+    success_msg: "{{ sata_hat_lspci.stdout_lines | join(' / ') }}"
+  when: sata_hat_lspci is not skipped
+
+- name: Count the drives behind the controller
+  shell: |
+    set -o pipefail
+    lsblk -dno NAME,TRAN | awk '$2 == "sata" { n++ } END { print n + 0 }'
+  args:
+    executable: /bin/bash
+  register: sata_hat_drives
+  changed_when: false
+  check_mode: false
+  when: sata_hat_lspci is not skipped
+
+- name: Report the drive count
+  debug:
+    msg: "{{ sata_hat_drives.stdout | trim }} SATA drive(s) behind the HAT"
+  when: sata_hat_drives is not skipped
