@@ -94,7 +94,18 @@ defaultSettings:
   replicaFileSyncHttpClientTimeout: ~
 
 defaultBackupStore:
-  backupTarget: nfs://192.168.1.96:/longhorn-backup
+  # The NAS is lib-pi-08. The path has no /export prefix because Longhorn
+  # requires NFSv4 for a backup store and OMV exports /export as the v4
+  # pseudo-root, so v4 paths are relative to it.
+  #
+  # That export needs no_root_squash: longhorn-manager mounts the store and
+  # writes as root, which the default root_squash maps to nobody.
+  #
+  # Helm does not reliably rewrite an existing BackupTarget custom resource on
+  # upgrade, so check it after a run:
+  #   kubectl get backuptargets.longhorn.io -n longhorn-system \
+  #     -o 'custom-columns=URL:.spec.backupTargetURL,AVAILABLE:.status.available'
+  backupTarget: nfs://192.168.1.241:/longhorn-backup
   backupTargetCredentialSecret: ~
   pollInterval: ~
 

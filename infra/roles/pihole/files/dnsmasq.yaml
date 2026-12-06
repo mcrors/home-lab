@@ -20,7 +20,7 @@ dnsmasq:
     - address=/ksm.houli.eu/192.168.1.250
     - address=/longhorn.houli.eu/192.168.1.250
     - address=/ntfy.houli.eu/192.168.1.250
-    - address=/omv.houli.eu/192.168.1.96
+    - address=/omv.houli.eu/192.168.1.241
     - address=/pihole-1.houli.eu/192.168.1.250
     - address=/pihole-2.houli.eu/192.168.1.250
     - address=/prometheus.houli.eu/192.168.1.226
@@ -47,10 +47,12 @@ dnsmasq:
   # match where they actually are, not their inventory static_ip (.237 and
   # .239). Update them when those nodes move.
   #
-  # lib-hp-01 is the NAS, not an Ansible-managed node, so it has no static_ip
-  # entry in the inventory.
+  # lib-pi-08 is the NAS and lib-pi-07 is its backup target. Both carry a
+  # static_ip in the inventory, but only lib-pi-07 takes set_static_ip:
+  # OpenMediaVault owns lib-pi-08's network configuration, so its inventory
+  # entry is a declaration that omv-firstaid applies on the host. lib-hp-01,
+  # the NAS that died on 2026-10-20, used to be in this list.
   additionalHostsEntries:
-    - 192.168.1.96    lib-hp-01.home
     - 192.168.1.242   lib-nuc-01.home
     - 192.168.1.234   lib-pi-01.home
     - 192.168.1.235   lib-pi-02.home
@@ -58,6 +60,8 @@ dnsmasq:
     - 192.168.1.15    lib-pi-04.home
     - 192.168.1.238   lib-pi-05.home
     - 192.168.1.226   lib-pi-06.home
+    - 192.168.1.240   lib-pi-07.home
+    - 192.168.1.241   lib-pi-08.home
     - 192.168.1.230   lib-potato-01.home
     - 192.168.1.231   lib-potato-02.home
     - 192.168.1.232   lib-potato-03.home

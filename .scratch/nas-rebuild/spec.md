@@ -45,6 +45,20 @@ a lost drive loses its own files and leaves the rest readable.
   writes as uid 1000. An unqualified mount negotiates NFSv4.2, under which the
   paths are `/media`, `/downloads` and `/transmission`, unchanged from the old
   NAS. Issue 01.
+- Pointed the cluster at it in the repo: `nfs_server_ip` is `192.168.1.241` and
+  the declared capacities are `8Ti` for media and `1Ti` for downloads. Fixed two
+  defects found while verifying, a capacity value the transmission role was
+  passing under a key the chart ignored, and two transmission PVCs that bound by
+  size rather than by name. Issue 02.
+- Exported `longhorn-backup` as a fourth share with `no_root_squash`, which
+  longhorn-manager needs because it writes as root, and repointed the chart at
+  it. Issue 11.
+- Moved `omv.houli.eu` to the new address in the Pi-hole records, dropped the
+  `lib-hp-01.home` host entry and added `lib-pi-07.home` and `lib-pi-08.home`.
+  Repointed the homepage NAS card at lib-pi-08.
+- Rewrote `CLUSTER-RESTART.md` around the replacement: its step 1 was still
+  "power the old NAS on". It now carries the three role re-runs the restart
+  needs and the delete-and-recreate sequence for the NFS volumes.
 
 ## Constraints carried forward
 
@@ -54,12 +68,16 @@ inserts, two adapters and two hosts. Direct connection works, so the cause is
 the topology rather than a faulty part. Treated as permanent: 35 MB/s is the
 working speed, which is why the backup scrub is quarterly.
 
-**Do not wipe the other drive from the HP chassis** until the cluster is up and
-Longhorn reports every volume healthy with both replicas. It holds the
-2026-10-19 Longhorn backups, which are the only rollback for the one-way
-Grafana unified-storage migration, and cannot be recreated afterwards. Watch
-grafana (`pvc-22d72383`) and signal-cli-data (`pvc-47ce95bd`) in particular:
-both had their only two replicas on `lib-nuc-01` and `lib-pi-01`.
+**The constraint on the other HP drive is lifted.** It previously said not to
+wipe that drive until Longhorn reported every volume healthy, because it holds
+the 2026-10-19 Longhorn backups and they were the only rollback for the one-way
+Grafana unified-storage migration. Rory settled on 2026-12-06 that those backups
+will not be restored: the cluster starts fresh from whatever is on the volumes
+when it comes up, and new backups accumulate from there.
+
+What that gives up is the Grafana rollback. If the unified-storage migration
+turns out to have damaged something, there is no earlier state to return to.
+Rory accepted that.
 
 **OMV owns part of lib-pi-08.** Its mergerfs pool, shared folders, NFS exports
 and network configuration live in OMV's own database, not this repo. It also

@@ -33,10 +33,12 @@
 
 - Off-Cluster:
     - NAS:
-        # OpenMediaVault on lib-hp-01 (192.168.1.96). http, not https: that host
-        # serves plain nginx on port 80 and refuses connections on 443.
+        # OpenMediaVault on lib-pi-08 (192.168.1.241), the NAS that replaced
+        # lib-hp-01. http only: that host serves plain nginx on port 80 and
+        # refuses connections on 443. omv.houli.eu resolves to it through the
+        # Pi-hole dnsmasq config, so a change there has to match this.
         href: http://omv.houli.eu/
-        description: OpenMediaVault · lib-hp-01
+        description: OpenMediaVault · lib-pi-08
         icon: openmediavault
         siteMonitor: http://omv.houli.eu/
 

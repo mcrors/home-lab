@@ -33,6 +33,10 @@ metadata:
 spec:
   {{- if eq .Values.dataVolume.type "nfs" }}
   storageClassName: nfs
+  # Bind to this chart's own PV by name. Without it the claim binds to any
+  # nfs-class PV at least as large as the request, which can be another
+  # workload's share when every PV and PVC is recreated at once.
+  volumeName: {{ include "transmission.fullname" . }}-data
   {{- end }}
   accessModes:
     - {{ .Values.dataVolume.accessMode }}

@@ -1,5 +1,15 @@
-nfs_server_ip: 192.168.1.96
+# The NAS is lib-pi-08. These paths are what an NFSv4 client sees: OMV
+# bind-mounts each shared folder under /export and exports /export itself as
+# the v4 pseudo-root with fsid=0, so v4 paths are relative to it and the
+# /export prefix must be omitted. Every PV here pins nfsvers=4.1.
+#
+# The capacities are advisory. NFS PV capacity is enforced by nothing, so these
+# describe the pool rather than reserve any of it. The pool is 10.9 TiB across
+# three shares. Raising one means deleting the PV and PVC and re-running the
+# role, because a PVC's request cannot be raised in place without a provisioner
+# that supports expansion, and these are static PVs with no driver behind them.
+nfs_server_ip: 192.168.1.241
 nfs_downloads_path: /downloads
-nfs_downloads_capacity: 500Gi
+nfs_downloads_capacity: 1Ti
 nfs_media_path: /media
-nfs_media_capacity: 10Ti
+nfs_media_capacity: 8Ti

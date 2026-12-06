@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: resolved
 
 # 02: Point the cluster's NFS volumes at the new NAS
 
@@ -130,3 +130,52 @@ regardless, but the pods that mount them have to restart.
 NFS PV capacity is advisory and enforced by nothing, so the alternative is to
 treat the number as documentation and not track the pool. That argues for
 leaving `8Ti` alone until it is actually wrong rather than editing it per drive.
+
+### 2026-12-06 — repo change made and verified by rendering, resolved
+
+`services/group_vars/all/nfs.yaml` now reads `192.168.1.241`, `8Ti` and `1Ti`,
+with the pseudo-root reasoning and the advisory-capacity note as comments. The
+paths are unchanged, confirmed by an `nfsvers=4.1` mount of all three shares
+from lib-pi-07 using the exact `hard,nfsvers=4.1` options the PVs pin.
+
+`helm template` on all four charts:
+
+| Chart | PV | server | path | capacity |
+|---|---|---|---|---|
+| plex | `plex-media` | `.241` | `/media` | `8Ti` |
+| radarr | `radarr-media`, `radarr-downloads` | `.241` | `/media`, `/downloads` | `8Ti`, `1Ti` |
+| sonarr | `sonarr-media`, `sonarr-downloads` | `.241` | `/media`, `/downloads` | `8Ti`, `1Ti` |
+| transmission | `transmission-config`, `transmission-data` | `.241` | `/transmission`, `/downloads` | `1Gi`, `1Ti` |
+
+Every PVC's request matches its PV and every PV carries `hard,nfsvers=4.1`.
+
+#### Two defects found by rendering, both fixed
+
+**The transmission role passed a key the chart does not read.** It set
+`dataVolume.nfs.capacity`, while the chart reads `dataVolume.capacity` for both
+the PV and the PVC. So `nfs_downloads_capacity` never reached that volume and it
+silently used the chart default of `500Gi`. Radarr and sonarr would have
+declared `1Ti` for the same share while transmission declared `500Gi`. Fixed in
+the role rather than the chart, because the chart's own `values.yaml` correctly
+places `capacity` outside the `nfs:` block: it applies to the PVC whatever the
+volume type is.
+
+**Transmission's two PVCs had no `volumeName`.** plex, radarr and sonarr all set
+it, so those bind to a named PV. Transmission's bound by storage class and size
+alone, which was harmless while the volumes stayed bound but becomes live the
+moment every PV and PVC is recreated at once, which is exactly what the restart
+now does. `transmission-data` asking for `1Ti` could have bound to
+`sonarr-media` at `8Ti` and mounted the wrong share. Both PVCs now name their
+own PV.
+
+#### What is left, and where it is tracked
+
+Applying this needs the cluster. The delete-and-recreate sequence is step 8 of
+`CLUSTER-RESTART.md`, because a PV's spec is largely immutable and a PVC's
+request cannot be lowered, so media going `10Ti -> 8Ti` forces recreation rather
+than a patch. All these PVs set `persistentVolumeReclaimPolicy: Retain`, so
+nothing on the NAS is touched.
+
+The only remaining mention of the old NAS under `services/` is the name
+`lib-hp-01` in a homepage comment recording what lib-pi-08 replaced. The address
+is gone, which is what the acceptance asked.

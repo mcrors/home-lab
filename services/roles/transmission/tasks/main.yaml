@@ -27,10 +27,13 @@
         nfs:
           server: "{{ nfs_server_ip }}"
       dataVolume:
+        # capacity sits on dataVolume, not under nfs: the chart applies it to
+        # the PVC whatever the volume type is. It was nested under nfs here and
+        # silently ignored, so this PV declared the chart default of 500Gi.
+        capacity: "{{ nfs_downloads_capacity }}"
         nfs:
           server: "{{ nfs_server_ip }}"
           path: "{{ nfs_downloads_path }}"
-          capacity: "{{ nfs_downloads_capacity }}"
       openvpn:
         username: "{{ vault_transmission_openvpn_username }}"
         password: "{{ vault_transmission_openvpn_password }}"
