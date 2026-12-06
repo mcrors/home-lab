@@ -1,6 +1,6 @@
 
 - name: Certbot
-  hosts: non_k3s
+  hosts: certbot_hosts
   become: true
   roles:
     - certbot

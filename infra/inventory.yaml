@@ -1,56 +1,16 @@
 ---
 
-# List of machine names and IP addresses
-# lib-potato-01.home  192.168.1.57    // 192.168.1.230
-# lib-potato-02.home  192.168.1.156   // 192.168.1.231
-# lib-potato-03.home  192.168.1.228   // 192.168.1.232
-# lib-potato-04.home  192.168.1.136   // 192.168.1.233
-# lib-pi-01.home      192.168.1.152   // 192.168.1.234
-# lib-pi-02.home      192.168.1.58    // 192.168.1.235
-# lib-pi-03.home      192.168.1.194   // 192.168.1.236
-# lib-pi-04.home      192.168.1.15    // 192.168.1.237
-# lib-pi-05.home      192.168.1.133   // 192.168.1.238
-# lib-pi-06.home      192.168.1.226   // 192.168.1.239
-# lib-pi-07.home                      // 192.168.1.240
-# lib-pi-08.home                      // 192.168.1.241
-# lib-hp-01.home      192.168.1.96
-# lib-nuc-01.home     192.168.1.169   // 192.168.1.242
+# Retired hosts, kept so their names and addresses are not reused by accident.
+# lib-hp-01.home  192.168.1.96  the original NAS, died 2026-10-20, replaced by
+#                               lib-pi-08. See CLUSTER-RESTART.md.
 
-prometheus:
-  hosts:
-    lib-pi-06.home:
-
-longhorn:
-  hosts:
-    lib-pi-01.home:
-    lib-pi-02.home:
-    lib-pi-03.home:
-    lib-pi-05.home:
-    lib-nuc-01.home:
-
-k3s_servers:
-  hosts:
-    lib-potato-01.home:
-    lib-potato-02.home:
-    lib-potato-03.home:
-
-k3s_workers:
-  hosts:
-    lib-potato-04.home:
-    lib-pi-01.home:
-    lib-pi-02.home:
-    lib-pi-03.home:
-    lib-pi-05.home:
-    lib-nuc-01.home:
-
-k3s_cluster:
-  children:
-    k3s_servers:
-    k3s_workers:
-
-non_k3s:
-  hosts:
-    lib-pi-06.home:
+# ---------------------------------------------------------------------------
+# Hardware groups
+#
+# Every host belongs to exactly one of these, and this is where its `static_ip`
+# is declared. Nothing enforces the "exactly one" part, so a host added to two
+# of them would get an ambiguous `static_ip`. Keep it to one.
+# ---------------------------------------------------------------------------
 
 pis:
   hosts:
@@ -92,23 +52,107 @@ nucs:
     lib-nuc-01.home:
       static_ip: 192.168.1.242
 
-# The NAS. A child of `sbc` so that it picks up root_storage and
-# root_dir_migrate, which is how every other SBC here keeps / on an SSD.
-# `boot_mount` targets `potatoes` only, so it does not reach this host, and
-# being outside `pis` keeps it out of the watchdog rollout.
+# The NAS. A Pi 5 with a Radxa Penta SATA HAT, replacing lib-hp-01.
+#
+# A child of `sbc` so that it picks up root_storage and root_dir_migrate, which
+# is how every other SBC here keeps / on an SSD. `/boot/firmware` stays on the
+# SD card. `boot_mount` targets `potatoes` only so it does not reach this host,
+# and being outside `pis` keeps it out of the watchdog rollout.
 #
 # It is deliberately excluded from the Set Static IP play in
-# playbooks/common.yaml. OpenMediaVault owns this host's network
-# configuration and deploys it through netplan itself, so set_static_ip would
-# write a second netplan file for the same interface. The static_ip below is
-# recorded for the DNS records and the Prometheus scrape list; omv-firstaid
-# applies it on the host.
+# playbooks/common.yaml. OpenMediaVault owns this host's network configuration
+# and deploys it through netplan itself, so set_static_ip would write a second
+# netplan file for the same interface. The static_ip below is recorded for the
+# DNS records and the Prometheus scrape list; omv-firstaid applies it on the
+# host.
 nas:
   hosts:
     lib-pi-08.home:
       static_ip: 192.168.1.241
 
+# The backup target for the NAS. Holds the two 10TB drives recovered from
+# lib-hp-01 as a mergerfs pool, and pulls from lib-pi-08 nightly.
+#
+# Deliberately not in `root_on_ssd`. root_storage discovers an SSD between
+# ssd_min_size_gb and ssd_max_size_gb, and this host has nothing in that range:
+# its root is on the SD card and its only disks are the two 9.1T drives. It
+# would fail rather than skip.
+#
+# It does take set_static_ip, unlike `nas`.
+backup:
+  hosts:
+    lib-pi-07.home:
+      static_ip: 192.168.1.240
+
+# ---------------------------------------------------------------------------
+# Function groups
+#
+# Role targets. A host appears here in addition to its hardware group.
+# ---------------------------------------------------------------------------
+
+prometheus:
+  hosts:
+    lib-pi-06.home:
+
+longhorn:
+  hosts:
+    lib-pi-01.home:
+    lib-pi-02.home:
+    lib-pi-03.home:
+    lib-pi-05.home:
+    lib-nuc-01.home:
+
+# Hosts that get a Let's Encrypt certificate from the certbot role, via
+# playbooks/security.yaml. Named for what it does rather than for what the
+# hosts are: lib-pi-04, lib-pi-07 and lib-pi-08 are all equally outside the k3s
+# cluster and deliberately not in here. lib-pi-08 runs OpenMediaVault, which
+# manages its own certificate.
+certbot_hosts:
+  hosts:
+    lib-pi-06.home:
+
+k3s_servers:
+  hosts:
+    lib-potato-01.home:
+    lib-potato-02.home:
+    lib-potato-03.home:
+
+k3s_workers:
+  hosts:
+    lib-potato-04.home:
+    lib-pi-01.home:
+    lib-pi-02.home:
+    lib-pi-03.home:
+    lib-pi-05.home:
+    lib-nuc-01.home:
+
+# ---------------------------------------------------------------------------
+# Composite groups
+# ---------------------------------------------------------------------------
+
+k3s_cluster:
+  children:
+    k3s_servers:
+    k3s_workers:
+
+# Every single-board computer, which is all of them bar the NUC. This group
+# exists to carry the shared arm64 and Armbian defaults in group_vars/sbc:
+# net_interface, netplan_default_file and the k3s arm64 download URLs. It is
+# not a role target.
 sbc:
+  children:
+    pis:
+    pis_monitor_only:
+    potatoes:
+    nas:
+    backup:
+
+# Hosts whose root filesystem has been moved from the SD card onto an SSD
+# logical volume, by root_storage and root_dir_migrate in common.yaml
+# --tags storage. Named for the job rather than the hardware, because not every
+# SBC here is a candidate: lib-pi-07 has no disk in root_storage's search range,
+# and lib-pi-04 and lib-pi-06 have not been migrated yet.
+root_on_ssd:
   children:
     pis:
     potatoes:
@@ -118,4 +162,3 @@ all_nodes:
   children:
     nucs:
     sbc:
-    pis_monitor_only:

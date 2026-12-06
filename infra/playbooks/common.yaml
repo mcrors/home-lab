@@ -11,7 +11,7 @@
     - basic
 
 - name: Move root to ssd
-  hosts: sbc
+  hosts: root_on_ssd
   become: true
   roles:
     - root_storage
@@ -22,7 +22,7 @@
     - storage
 
 - name: Move root to ssd
-  hosts: sbc
+  hosts: root_on_ssd
   become: true
   roles:
     - root_dir_migrate
@@ -47,10 +47,20 @@
 # `kubernetes` service endpoints for two to three minutes. Run this against one
 # control plane node at a time and wait for all three endpoints to come back
 # before the next, or a second node leaves etcd without quorum.
-# `nas` is excluded: OpenMediaVault owns that host's network config.
-# See the comment on the `nas` group in inventory.yaml.
+# Two exclusions, for different reasons.
+#
+# `nas` is permanent: OpenMediaVault owns lib-pi-08's network configuration and
+# deploys it through netplan itself, so this role would write a second netplan
+# file for the same interface.
+#
+# `pis_monitor_only` is temporary. lib-pi-04 currently serves DNS on its present
+# address, so moving it would break every client pointed at it; it is to be
+# repurposed as a cluster node once the cluster is back, at which point it joins
+# `pis` and leaves this exclusion behind. lib-pi-06 stays the off-cluster
+# Prometheus host but is to be brought into the same setup, root on SSD and a
+# static IP from here. Drop each host from the negation as it graduates.
 - name: Set Static IP
-  hosts: all_nodes:!nas
+  hosts: all_nodes:!nas:!pis_monitor_only
   become: true
   roles:
     - set_static_ip

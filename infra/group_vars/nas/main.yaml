@@ -5,8 +5,9 @@
 boot_cmdline_path: "/boot/firmware/cmdline.txt"
 root_param_key: "root"
 
-# Overrides `end0` from group_vars/sbc. Raspberry Pi OS names the wired
-# interface eth0, confirmed on the host. Nothing reads this while
-# set_static_ip is excluded from this group, so it is here to stop the wrong
-# value being inherited later.
-net_interface: "eth0"
+# net_interface is deliberately NOT overridden here. Raspberry Pi OS names the
+# wired interface eth0, via a udev rule from the raspberrypi-net-mods package.
+# The OpenMediaVault installer purges that package, so after the install
+# systemd's predictable naming applies and the interface becomes end0, which is
+# what group_vars/sbc already says. OMV's own netplan stanza is still named
+# eth0 but matches on MAC address, so it binds to end0 regardless.
