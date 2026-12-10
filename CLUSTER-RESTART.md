@@ -719,7 +719,37 @@ kubectl get pvc -A -o 'custom-columns=NS:.metadata.namespace,NAME:.metadata.name
 The `volumeName` check matters. These claims bind to a PV by name, so a
 mismatch means a workload mounted another workload's share.
 
-### 9. Everything else
+### 9. Prometheus scrape config
+
+Prometheus runs off-cluster on lib-pi-06 and is already up, but its deployed
+config predates the NAS rebuild. The `node_exporter` job still scrapes
+`lib-hp-01.home:9100`, the NAS that died, and has no entry for lib-pi-07 or
+lib-pi-08, which do have `node_exporter` running and serving as of 2026-12-10.
+
+The repo is correct and the fix is a role re-run. It could not be done while the
+cluster was down: the play fails at `prometheus : Get prometheus-scraper token`,
+which reads a ServiceAccount token from the k3s API. So this can run as soon as
+the API answers, which is any time after step 2.
+
+```sh
+cd infra && ansible-playbook playbooks/observability.yaml --tags prometheus \
+  --limit lib-pi-06.home -e ansible_host=192.168.1.239
+```
+
+The `ansible_host` override is needed while lib-pi-04 serves a wrong record for
+`lib-pi-06.home`. Drop it once that is fixed.
+
+Validate the result rather than trusting the exit code. The removed
+`lib-hp-01.home` target sat directly after a Jinja `{% endfor %}`, and Ansible
+renders with `trim_blocks=True` and `lstrip_blocks=False`, so that line's
+indentation is prepended to whatever follows:
+
+```sh
+ssh hla@192.168.1.239 'sudo docker exec prometheus \
+  promtool check config /etc/prometheus/prometheus.yml'
+```
+
+### 10. Everything else
 
 `kube-state-metrics`, then the application workloads. Plex, radarr, sonarr and
 transmission all need the NAS, so they come last. Finish with `homepage` and
