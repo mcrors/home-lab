@@ -1,4 +1,4 @@
-Status: ready-for-human
+Status: wontfix
 
 # 07: Replace the USB keystone inserts with pass-through plates
 
@@ -103,3 +103,30 @@ and `lib-potato-04` is still the safe proxy for that test.
 
 So the backup host is settled and the cluster half is untouched. Do not read
 this entry as closing the ticket.
+
+### 2026-12-10 — closed, the cluster half does not exist
+
+Rory supplied the two facts the body was missing.
+
+**The potatoes only have USB 2 ports.** So 480M on them is the hardware
+ceiling, not degradation caused by a keystone insert. The etcd latency argument
+above assumed the inserts were costing them SuperSpeed, and they were never
+capable of it. Nothing to measure and nothing to fix.
+
+**The cluster Pis run through a brush panel directly to USB 3.** There is no
+keystone insert in their path, so the Longhorn replica argument does not apply
+to them either.
+
+That leaves lib-pi-07 as the only host that was ever affected, and its 480M
+turned out to be a USB 2.0 hub in the path rather than an insert. Rory accepted
+that speed, because the nightly backup is incremental and only a full restore
+would feel it.
+
+So the premise of this ticket is gone: no cluster node is behind a USB keystone
+insert, and the one host that is slow is slow by a different mechanism and by
+choice. Closing as wontfix rather than resolved, since nothing was changed.
+
+The one fact worth keeping from the body: a drive connected directly trains at
+5000M where the same drive through an AAOTOKK USB 3.0 keystone insert does not.
+If those inserts are ever used for a SuperSpeed run again, expect a silent fall
+back to 480M rather than a failure.
