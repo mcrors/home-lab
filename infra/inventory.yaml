@@ -33,8 +33,15 @@ pis_monitor_only:
   hosts:
     lib-pi-04.home:
       static_ip: 192.168.1.237
+    # Ubuntu, not Raspberry Pi OS, so the `sbc` group vars are wrong for it on
+    # two counts and are overridden here. Its interface is eth0 rather than
+    # end0, and cloud-init owns its netplan, so the file set_static_ip removes
+    # is 50-cloud-init.yaml as on the nucs. Without these, set_static_ip writes
+    # a config for an interface that does not exist and leaves DHCP in place.
     lib-pi-06.home:
       static_ip: 192.168.1.239
+      net_interface: eth0
+      netplan_default_file: /etc/netplan/50-cloud-init.yaml
 
 potatoes:
   hosts:

@@ -1,5 +1,28 @@
 ---
 
+# On the cloud-init hosts, lib-pi-06 and the nucs, the file the next task
+# removes is cloud-init's own. Left alone, cloud-init can regenerate it on a
+# later boot, and netplan reads its directory in filename order, so a recreated
+# 50-cloud-init.yaml would override the 10-static.yaml written below and put the
+# interface back on DHCP. The static IP would revert with nothing to show why.
+#
+# Disabling cloud-init's network stage is what the generated file itself tells
+# you to do, in its own header. It stops cloud-init writing network config and
+# changes nothing else it does.
+- name: Check whether cloud-init is present
+  stat:
+    path: /etc/cloud/cloud.cfg.d
+  register: cloud_init_cfg_dir
+
+- name: Stop cloud-init from managing the network
+  copy:
+    dest: /etc/cloud/cloud.cfg.d/99-disable-network-config.cfg
+    content: "network: {config: disabled}\n"
+    owner: root
+    group: root
+    mode: '0644'
+  when: cloud_init_cfg_dir.stat.exists
+
 - name: Remove default DHCP netplan config
   file:
     path: "{{ netplan_default_file }}"

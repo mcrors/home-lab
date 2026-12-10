@@ -53,14 +53,17 @@
 # deploys it through netplan itself, so this role would write a second netplan
 # file for the same interface.
 #
-# `pis_monitor_only` is temporary. lib-pi-04 currently serves DNS on its present
-# address, so moving it would break every client pointed at it; it is to be
-# repurposed as a cluster node once the cluster is back, at which point it joins
-# `pis` and leaves this exclusion behind. lib-pi-06 stays the off-cluster
-# Prometheus host but is to be brought into the same setup, root on SSD and a
-# static IP from here. Drop each host from the negation as it graduates.
+# lib-pi-04 is temporary and is now named directly rather than through
+# `pis_monitor_only`. It serves DNS on its present address, so moving it would
+# break every client pointed at it, including lib-pi-08. It is to be repurposed
+# as a cluster node once the cluster is back, at which point it joins `pis` and
+# leaves this exclusion behind.
+#
+# lib-pi-06 graduated on 2026-12-10 and now takes its static IP from here. It
+# needs two host vars in the inventory to do so, because it runs Ubuntu rather
+# than Raspberry Pi OS; see the comment on it there.
 - name: Set Static IP
-  hosts: all_nodes:!nas:!pis_monitor_only
+  hosts: all_nodes:!nas:!lib-pi-04.home
   become: true
   roles:
     - set_static_ip

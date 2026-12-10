@@ -23,7 +23,7 @@ dnsmasq:
     - address=/omv.houli.eu/192.168.1.241
     - address=/pihole-1.houli.eu/192.168.1.250
     - address=/pihole-2.houli.eu/192.168.1.250
-    - address=/prometheus.houli.eu/192.168.1.226
+    - address=/prometheus.houli.eu/192.168.1.239
     - address=/postgres.houli.eu/192.168.1.226
     - address=/prowlarr.houli.eu/192.168.1.250
     - address=/sonarr.houli.eu/192.168.1.250
@@ -42,10 +42,14 @@ dnsmasq:
   # set_static_ip writes onto each node. The old values here predated that
   # migration and pointed at addresses nothing is on any more.
   #
-  # lib-pi-04 and lib-pi-06 are the exceptions: set_static_ip has not run on
-  # either, so they are still on their original addresses and these entries
-  # match where they actually are, not their inventory static_ip (.237 and
-  # .239). Update them when those nodes move.
+  # lib-pi-04 is the one exception: set_static_ip is still excluded for it
+  # because it serves DNS on 192.168.1.15, so this entry matches where it
+  # actually is rather than its inventory static_ip of .237. Update it when
+  # that node moves.
+  #
+  # lib-pi-06 graduated on 2026-12-10 and is now at its declared .239. It had
+  # drifted to a DHCP address after being powered off, and .226, where it used
+  # to sit, was never part of the reserved range.
   #
   # lib-pi-08 is the NAS and lib-pi-07 is its backup target. Both carry a
   # static_ip in the inventory, but only lib-pi-07 takes set_static_ip:
@@ -59,7 +63,7 @@ dnsmasq:
     - 192.168.1.236   lib-pi-03.home
     - 192.168.1.15    lib-pi-04.home
     - 192.168.1.238   lib-pi-05.home
-    - 192.168.1.226   lib-pi-06.home
+    - 192.168.1.239   lib-pi-06.home
     - 192.168.1.240   lib-pi-07.home
     - 192.168.1.241   lib-pi-08.home
     - 192.168.1.230   lib-potato-01.home
