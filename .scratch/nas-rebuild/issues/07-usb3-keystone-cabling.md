@@ -62,3 +62,44 @@ USB 2.
 
 - Every data drive reports 5000M, or the host is recorded as permanently 480M
 - The three potatoes measured with and without an insert
+
+### 2026-12-10 — the backup host's 480M has a second cause, and is accepted
+
+Re-checked after lib-pi-07 and lib-pi-08 were moved to their final location.
+The backup host's drives are still at 480M, but `lsusb -t` shows the keystone
+inserts are not currently the reason:
+
+```
+Bus 001: root_hub, 480M, 1 port          <- USB 2 bus
+    Port 001: Hub, 4 ports, 480M         <- a USB 2.0 hub
+        Port 003: Mass Storage (sda), 480M
+        Port 004: Mass Storage (sdb), 480M
+Bus 002: root_hub, 5000M, 4 ports        <- USB 3 bus, nothing attached
+```
+
+Both drives hang off **one USB 2.0 hub** and the USB 3 bus is empty. Two things
+follow. A USB 2.0 hub caps at 480 Mbps whatever port it occupies, so moving it
+to a USB 3 port would achieve nothing; it has to leave the path entirely. And
+both drives share that single uplink rather than getting 480 Mbps each, which
+matches the measured 33.6 MB/s outbound and 31.6 MB/s inbound against a 60 MB/s
+theoretical ceiling.
+
+There are no `Cannot enable` errors in this boot's dmesg. That is not evidence
+the USB 3 ports now train, because nothing is attached to them.
+
+**Rory accepted 480M on the backup host on 2026-12-10.** The nightly job is
+incremental and a no-op run takes 8 seconds, so the speed only matters for a
+full restore, and a restore taking a few days is acceptable. No cable or hub
+change is planned for lib-pi-07.
+
+#### This ticket stays open for the cluster nodes
+
+The decision above is about backup throughput. The larger argument in the body
+is not: every cluster node's SSD is USB-attached through these inserts, and
+there the damage is latency and IOPS rather than bandwidth. etcd fsyncs every
+write, and Longhorn writes synchronously to both replicas and rebuilds a
+replica it times out on. Neither has been measured with the inserts in place,
+and `lib-potato-04` is still the safe proxy for that test.
+
+So the backup host is settled and the cluster half is untouched. Do not read
+this entry as closing the ticket.
