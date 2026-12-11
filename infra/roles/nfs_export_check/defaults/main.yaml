@@ -1,0 +1,23 @@
+---
+# Export options this role checks for. It does not set them: OpenMediaVault owns
+# lib-pi-08's exports in its own config database, and nas.yaml deliberately
+# leaves that alone. This role only turns a silent breakage into a loud one.
+#
+# Each entry is an export path and the options that must be present on it.
+nfs_required_export_options:
+  # longhorn-manager mounts the backup store and writes as root. Under the
+  # default root_squash that root maps to nobody, which cannot write, and the
+  # BackupTarget reports available: false.
+  - path: /export/longhorn-backup
+    options:
+      - no_root_squash
+
+  # The haugene/transmission-openvpn image runs its startup script as root,
+  # which it needs for /dev/net/tun, and in that phase it git-fetches the VPN
+  # config repo into /config on this share. Under root_squash that fetch fails
+  # with "cannot open .git/FETCH_HEAD: Permission denied" and the container
+  # crashloops. Diagnosed 2026-12-11; PUID/PGID do not help, because they apply
+  # only after the root phase.
+  - path: /export/transmission
+    options:
+      - no_root_squash

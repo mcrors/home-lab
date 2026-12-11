@@ -21,6 +21,19 @@
   tags:
     - sata_hat
 
+# OMV owns the exports, so this play asserts rather than sets. It exists because
+# the two no_root_squash flags below live nowhere else in this repo: a NAS
+# rebuild recreates the shares with OMV's defaults and silently drops them.
+- name: Check the NFS exports workloads depend on
+  hosts: nas
+  become: true
+  roles:
+    - nfs_export_check
+  vars_files:
+    - ../vars/main.yaml
+  tags:
+    - nfs_export_check
+
 - name: Mount the backup pool member filesystems
   hosts: backup
   become: true

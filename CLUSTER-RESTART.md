@@ -607,12 +607,22 @@ included.
 
 Two things are still open.
 
-**The NAS exports are not in Ansible.** OpenMediaVault owns them, so
+**The NAS exports still have to be set by hand.** OpenMediaVault owns them, so
 `no_root_squash` on `/export/transmission` (added 2026-12-11, see the transmission
-note) and on `/export/longhorn-backup` exist only as settings on lib-pi-08. A NAS
-rebuild drops them silently, and nothing in the repo would say so. The intended
-fix is a verification role in `nas.yaml` that asserts the flags rather than
-setting them, since OMV has to stay the owner.
+note) and on `/export/longhorn-backup` are settings in the OMV web UI, not in
+this repo. A NAS rebuild recreates the shares with OMV's defaults and drops them.
+
+What changed on 2026-12-11 is that it no longer happens silently. The
+`nfs_export_check` role in `nas.yaml` asserts both flags and fails the play if
+either is missing, naming the share and where to set it:
+
+```sh
+cd infra && ansible-playbook playbooks/nas.yaml --tags nfs_export_check
+```
+
+Run it after any NAS rebuild. It verifies rather than sets, because driving OMV's
+config database means omv-rpc against an undocumented interface and two sources
+of truth for the same setting.
 
 **The Docker Pi-hole on lib-pi-04** still runs at `192.168.1.15` alongside the two
 in-cluster releases, and its records are set by hand rather than declared in the

@@ -1,0 +1,34 @@
+---
+# Verify the NFS export options that workloads depend on, without setting them.
+#
+# These flags are not in this repo anywhere else. OMV writes /etc/exports from
+# its own database, so a NAS rebuild recreates the shares with OMV's defaults
+# and drops anything set by hand in the UI. Nothing then says so: the symptom
+# arrives days later as a crashlooping pod or an unavailable backup target.
+#
+# `exportfs -s` prints one line per export with its full option list, unlike
+# `exportfs -v`, which wraps long lines onto a second line and is awkward to
+# parse.
+- name: Read the active NFS exports
+  ansible.builtin.command: exportfs -s
+  register: nfs_exports
+  changed_when: false
+
+- name: Assert each required export carries its options
+  ansible.builtin.assert:
+    that:
+      - nfs_exports.stdout_lines | select('match', '^' ~ (item.0.path | regex_escape) ~ '\s') | list | length > 0
+      - nfs_exports.stdout_lines
+        | select('match', '^' ~ (item.0.path | regex_escape) ~ '\s')
+        | select('search', '[(,]' ~ item.1 ~ '[,)]')
+        | list | length > 0
+    fail_msg: >-
+      {{ item.0.path }} is not exported with {{ item.1 }}.
+      OMV owns this host's exports, so set it in the OMV web UI under
+      Services, NFS, Shares, then re-run this role. Leaving it unset breaks
+      any client that writes to this share as root.
+    success_msg: "{{ item.0.path }} has {{ item.1 }}"
+    quiet: true
+  loop: "{{ nfs_required_export_options | subelements('options') }}"
+  loop_control:
+    label: "{{ item.0.path }} {{ item.1 }}"
