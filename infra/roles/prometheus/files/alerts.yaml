@@ -10,6 +10,45 @@ groups:
           summary: "Node not ready: {{ $labels.node }}"
           description: "{{ $labels.node }} has been in a non-Ready state for 5 minutes."
 
+      # KubeNodeNotReady cannot cover a dead control plane. It reads
+      # kube_node_status_condition from kube-state-metrics, which needs the API
+      # server to be answering, so the outage takes out the detector along with
+      # the thing being detected. On 2026-12-11 kube-state-metrics was itself
+      # crashlooping for exactly that reason. These two rules use the kubelet
+      # scrape instead, which Prometheus performs directly from lib-pi-06,
+      # outside the cluster. On a server node the kubelet is part of the k3s
+      # process, so a k3s crash shows up here as a failed scrape.
+      #
+      # Two rules because one cannot do both jobs. The 2026-12-11 k3s crashes
+      # were ~65s each, which at a 15s scrape interval is about 4 failed
+      # scrapes. Any `for` long enough to ride out a single missed scrape is
+      # also long enough to miss a 65s crash. Same split as PodNotReady and
+      # PodCrashLooping: one rule for sustained, one for flapping.
+      - alert: KubeletDown
+        expr: up{job="kubelet"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Kubelet not answering: {{ $labels.instance }}"
+          description: "The kubelet scrape has failed for 2 minutes. On a control plane node this usually means k3s is down rather than the node. Check `systemctl status k3s` on the host."
+
+      # Deliberately an availability ratio rather than a failure count. It fires
+      # on repeated short outages that each heal before KubeletDown's 2m, and it
+      # also keeps firing through the hour after a long outage while the window
+      # drains, which is wanted: the restart loop is the symptom worth chasing,
+      # not any single restart. 0.98 over 1h is 72s of cumulative downtime, so a
+      # single missed scrape (15s) cannot trip it. A planned k3s restart or a
+      # node reboot will, which is accepted.
+      - alert: KubeletFlapping
+        expr: avg_over_time(up{job="kubelet"}[1h]) < 0.98
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Kubelet flapping: {{ $labels.instance }}"
+          description: "The kubelet scrape has been up only {{ $value | humanizePercentage }} of the last hour. On a control plane node this means k3s is in a restart loop. Check the k3s restart counter with `systemctl show -p NRestarts k3s.service`."
+
       - alert: PodCrashLooping
         expr: increase(kube_pod_container_status_restarts_total[1h]) > 5
         for: 10m
