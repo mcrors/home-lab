@@ -13,13 +13,23 @@ directories off SD cards onto SSDs for improved reliability and longevity.
 | lib-pi-01 | Pi4 4GB | k3s worker | 1TB SSD (Longhorn) |
 | lib-pi-02 | Pi4 4GB | k3s worker | 1TB SSD (Longhorn) |
 | lib-pi-03 | Pi4 4GB | k3s worker | 1TB SSD (Longhorn) |
-| lib-pi-04 | Pi4 4GB | k3s worker (reclaimed from PiHole) | 1TB SSD (Longhorn) |
+| lib-pi-04 | Pi4 4GB | Docker Pi-hole, not in the k3s cluster | 512GB SSD, unused; root is on SD |
 | lib-pi-05 | Pi5 8GB | k3s worker | 1TB SSD (Longhorn) |
 | lib-potato-01 | La Potato 2GB | k3s worker | 128GB SSD (system) |
 | lib-potato-02 | La Potato 2GB | k3s master | 128GB SSD (system) |
 | lib-potato-03 | La Potato 2GB | k3s worker | 128GB SSD (system) |
 | lib-potato-04 | La Potato 2GB | k3s worker | 128GB SSD (system) |
-| lib-pi-06 | Pi4 4GB | external (Prometheus) | 1TB SSD (Prometheus), 500GB SSD (iSCSI → repurposed) |
+| lib-pi-06 | Pi4 4GB | external (Prometheus) | 512GB SSD, LVM: 200G Prometheus + 512M nginx; root is on SD |
+
+
+Sizes above are as the drives report themselves, verified on 2026-12-11. The
+lib-pi-01/02/03/05 drives are 953.9G and round to 1TB fairly. lib-pi-04 and
+lib-pi-06 are 476.9G, which this table previously recorded as 1TB.
+
+lib-pi-04 and lib-pi-06 both run root from the SD card rather than the SSD,
+unlike the other pi workers which `root_dir_migrate` moved. On lib-pi-04 the
+SSD does carry `ssd_vg/root_lv`, formatted ext4 at 50G, but it is empty and
+unmounted: the migration was started and never finished.
 
 ---
 
