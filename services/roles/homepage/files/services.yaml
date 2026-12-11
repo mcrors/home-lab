@@ -37,8 +37,12 @@
         # lib-hp-01. http only: that host serves plain nginx on port 80 and
         # refuses connections on 443. omv.houli.eu resolves to it through the
         # Pi-hole dnsmasq config, so a change there has to match this.
+        #
+        # The description carries no node name. The card is reached by hostname,
+        # so naming the host only creates something else to update when the NAS
+        # moves, as it did when lib-hp-01 died.
         href: http://omv.houli.eu/
-        description: OpenMediaVault · lib-pi-08
+        description: OpenMediaVault
         icon: openmediavault
         siteMonitor: http://omv.houli.eu/
 
