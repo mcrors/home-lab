@@ -44,12 +44,17 @@ livenessProbe:
   httpGet:
     path: /-/healthy
     port: 9115
+  # /-/healthy shares the HTTP server with the outbound probes, so it can
+  # exceed the 1s Kubernetes default while probes are in flight. That killed
+  # the container repeatedly before 2026-12-11.
+  timeoutSeconds: 5
   failureThreshold: 3
 
 readinessProbe:
   httpGet:
     path: /-/healthy
     port: 9115
+  timeoutSeconds: 5
   failureThreshold: 3
 
 affinity:
