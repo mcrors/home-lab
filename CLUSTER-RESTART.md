@@ -119,9 +119,21 @@ Bring this back early in the restart. Until it is running, no alert reaches you.
 
 Stateless. One ConfigMap volume, no PVC.
 
-Before shutdown the pod had 101 restarts in under 3 days, most likely OOMKilled
-against the memory limit added in `659824b`. Check `container_memory_rss` and the
-limit before or soon after bringing it back, or it will resume the restart loop.
+Before shutdown the pod had 101 restarts in under 3 days. That was first read as
+OOMKilled against the memory limit added in `659824b`, because the container exits
+137 either way. It was not. Resolved on 2026-12-11:
+
+- 90 days of `container_memory_rss` peak between 20.2 and 37.7 MiB against the
+  55 MiB limit, and no `OOMKilled` termination reason was ever recorded.
+- The kubelet event says `Container blackbox-exporter failed liveness probe, will
+  be restarted`.
+- The repo set `failureThreshold` but never `timeoutSeconds`, so Kubernetes
+  applied its 1 second default. `/-/healthy` is served by the same HTTP server
+  that runs the outbound probes, so it exceeds 1 second whenever probes are in
+  flight, which for this exporter is its normal state.
+
+`timeoutSeconds: 5` on both probes fixed it: zero restarts where it had been
+dying every 90 seconds. Raising the memory limit would have changed nothing.
 
 ### cert-manager
 
@@ -129,6 +141,18 @@ Three Deployments, all stateless, no PVCs. Every piece of cert-manager state
 lives in CRDs and Secrets in etcd and survives the shutdown. The TLS certificate
 was issued on 2026-10-20 and is valid for 3 months, so there is no renewal
 pressure on the restart.
+
+That held only while the restart was expected within weeks. By the time it ran on
+2026-12-11 the margin was three days, not three months: `houli-eu-wildcard` dates
+from Oct 15 with `renewalTime` 2026-12-14 and expiry 2027-01-13. Check the
+certificate's own `renewalTime` rather than trusting this paragraph.
+
+One ordering detail the note above misses: the webhook alone is not enough for
+`cert-manager.io` resources to validate. The webhook generates its own CA at
+startup and the cainjector propagates it into the webhook configurations, so
+until the cainjector runs every apply fails with
+`x509: certificate signed by unknown authority`. That is expected between the two
+scale-ups, not a fault.
 
 Both the validating and the mutating webhook configuration use
 `failurePolicy: Fail`. While `cert-manager-webhook` is at 0 replicas the API
@@ -353,7 +377,22 @@ answers. It recovers on its own, the ordering just keeps the logs clean.
 re-linking the device to your number. The volume had two healthy Longhorn
 replicas and a backup from the night before the shutdown, and it detached
 cleanly, so the registration should survive. Confirm signal-cli comes up already
-registered before assuming the notification path works. Send one test message
+registered before assuming the notification path works.
+
+It did not survive, and no backup could have saved it. On 2026-12-11, after 52
+days off, signal-cli loaded the account from the volume, asked Signal to check it
+and got `[403] Authorization failed`, then wrote `"registered": false` into its
+own account file. The account is `deviceId: 2` with `isMultiDevice: true`, a
+linked secondary device, and Signal revokes those after roughly a month idle.
+`POST /v2/send` then returns 400 `Specified account does not exist`.
+
+The volume, both replicas and the backup were all intact. Registration is
+server-side state with an inactivity timeout, so replica and backup discipline
+does not protect it. Expect to re-link after any shutdown longer than about a
+month, via `POST /v1/qrcodelink?device_name=signal-cli` and a scan from Signal
+under Settings, Linked Devices. Check with `curl localhost:8080/v1/accounts`
+inside the pod: an empty `[]` means not registered, whatever `accounts.json`
+on disk says. Send one test message
 through `ntfy-bridge` to check the whole chain.
 
 This namespace is the entire outbound notification path. While it is at 0,
@@ -556,7 +595,30 @@ kubectl get nodes | grep SchedulingDisabled
 
 ## Still to come back to
 
-Nothing outstanding.
+The restart completed on 2026-12-11: all 9 nodes `Ready` and uncordoned, all 19
+workloads from the list below back at 1 replica, all 11 Longhorn volumes
+`attached healthy`, etcd in lockstep with no errors, and no PV left naming
+`192.168.1.96`.
+
+The notification path was verified end to end on 2026-12-11, alertmanager through
+ntfy and signal-bridge to signal-cli and a phone. The signal-cli device had to be
+re-linked first, see its note below. All 19 blackbox probes report up, transmission
+included.
+
+Two things are still open.
+
+**The NAS exports are not in Ansible.** OpenMediaVault owns them, so
+`no_root_squash` on `/export/transmission` (added 2026-12-11, see the transmission
+note) and on `/export/longhorn-backup` exist only as settings on lib-pi-08. A NAS
+rebuild drops them silently, and nothing in the repo would say so. The intended
+fix is a verification role in `nas.yaml` that asserts the flags rather than
+setting them, since OMV has to stay the owner.
+
+**The Docker Pi-hole on lib-pi-04** still runs at `192.168.1.15` alongside the two
+in-cluster releases, and its records are set by hand rather than declared in the
+repo. Rory intends to retire the host and rebuild it as another worker node. Note
+that `docker-server/` is a separate playbook whose whole inventory is that host,
+so `infra/roles/pihole` does not manage it.
 
 ## Restart order
 
@@ -639,6 +701,21 @@ kubectl -n longhorn-system edit backuptargets.longhorn.io default
 
 `available: true` with an empty backup list is the expected end state. The old
 backups are not being restored.
+
+Done on 2026-12-11. Helm did rewrite the `BackupTarget` this time, so no manual
+edit was needed. It reported `available: false` for about a minute first, while
+the controller was still retrying the old `.96` URL; it flipped at the next
+reconcile. Longhorn then synced against the empty store and deleted the 54 stale
+`Backup` records from October by itself.
+
+One limit worth knowing before trusting the first nightly run. The global setting
+`allow-recurring-job-while-volume-detached` is `false`, Longhorn's default, so
+`daily-backup` covers only *attached* volumes. The first run after the restart
+backed up 3 of 11 and silently skipped the 8 whose workloads were still at 0
+replicas. Coverage reaches 11/11 as the workloads come back and their volumes
+attach, so finishing the restart is the fix rather than changing the setting.
+Check coverage by counting distinct volumes in `backups.longhorn.io` against
+`volumes.longhorn.io`.
 
 ### 5. DNS
 
@@ -736,8 +813,16 @@ cd infra && ansible-playbook playbooks/observability.yaml --tags prometheus \
   --limit lib-pi-06.home -e ansible_host=192.168.1.239
 ```
 
-The `ansible_host` override is needed while lib-pi-04 serves a wrong record for
-`lib-pi-06.home`. Drop it once that is fixed.
+The `ansible_host` override was needed while lib-pi-04 served a wrong record for
+`lib-pi-06.home`. It is no longer: both Pi-holes resolve `lib-pi-06.home` to
+`192.168.1.239`, and the role ran without it on 2026-12-11. Drop it from the
+command above.
+
+Ansible needs working `.home` resolution for any playbook that touches node
+groups, because `--tags` filters tasks but not `Gathering Facts`, so a play still
+connects to its hosts even when none of its tasks are selected. With the Mac on
+ISP DNS this fails at fact gathering before any task runs. Point the Mac at
+`192.168.1.251` and `192.168.1.252` first.
 
 Validate the result rather than trusting the exit code. The removed
 `lib-hp-01.home` target sat directly after a Jinja `{% endfor %}`, and Ansible
