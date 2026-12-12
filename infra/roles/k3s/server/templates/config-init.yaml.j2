@@ -6,3 +6,28 @@ disable:
   - servicelb
 node-taint:
     - "node-role.kubernetes.io/control-plane=true:NoSchedule"
+# Leader election is tuned well above the Kubernetes defaults of 15s/10s/2s.
+# These nodes keep etcd on USB 2.0-attached SSDs whose fsync p50 is a healthy 4ms
+# but whose p99 reaches 512ms, with backend commits to 1024ms and occasional
+# `etcdserver: request timed out` past 7s. The default 10s renew deadline leaves
+# no headroom over that tail, so kube-controller-manager and kube-scheduler
+# periodically conclude they have lost leadership and exit, taking the whole k3s
+# process with them. That restart then produces its own burst of disk I/O, which
+# drives the next spike, which trips the next lease: a self-sustaining loop that
+# ran for 36 hours on 2026-12-11/12.
+#
+# 30s renew deadline gives ~4x headroom over the worst stall observed. The cost is
+# that if a server dies, scheduler and controller-manager leadership take up to 45s
+# to move, during which nothing new is scheduled and no controllers reconcile. The
+# API server is unaffected and keeps serving reads and writes throughout.
+#
+# Revisit if the storage changes. A USB-SATA bridge that passes TRIM, or drives
+# that support FUA, would make the defaults viable again.
+kube-controller-manager-arg:
+    - "leader-elect-lease-duration=45s"
+    - "leader-elect-renew-deadline=30s"
+    - "leader-elect-retry-period=6s"
+kube-scheduler-arg:
+    - "leader-elect-lease-duration=45s"
+    - "leader-elect-renew-deadline=30s"
+    - "leader-elect-retry-period=6s"
