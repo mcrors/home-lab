@@ -31,3 +31,23 @@ kube-scheduler-arg:
     - "leader-elect-lease-duration=45s"
     - "leader-elect-renew-deadline=30s"
     - "leader-elect-retry-period=6s"
+# etcd calls a leader election when the leader misses heartbeats for
+# election-timeout. k3s defaults to 5000ms, already generous against etcd's own
+# 1000ms, but still short of what these nodes do: fsync p99 reaches 512ms,
+# backend commits 1024ms, and some requests exceed etcd's 7s request timeout. A
+# stall past 5s makes the followers decide the leader is dead, and every
+# election fails the in-flight lease renewals. One window on 2026-12-12 logged
+# `etcdserver: leader changed` 43 times, and that is what killed
+# kube-controller-manager even with the 45s lease above.
+#
+# 15s tolerates a stall longer than etcd's own request timeout, so a slow leader
+# is never mistaken for a dead one. heartbeat-interval keeps etcd's recommended
+# 10:1 ratio, and 15s is also roughly 10x the worst peer round trip observed.
+# The cost is that a genuinely dead leader takes up to 15s to be replaced.
+#
+# These must match across all members. During a rolling apply the updated node
+# tolerates a long stall while the others still call elections at 5s, so the
+# benefit only lands once every server has it.
+etcd-arg:
+    - "election-timeout=15000"
+    - "heartbeat-interval=1500"
