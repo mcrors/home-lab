@@ -47,14 +47,30 @@ livenessProbe:
   # /-/healthy shares the HTTP server with the outbound probes, so it can
   # exceed the 1s Kubernetes default while probes are in flight. That killed
   # the container repeatedly before 2026-12-11.
-  timeoutSeconds: 5
-  failureThreshold: 3
+  #
+  # 5s was still too tight, because it only matched the module timeout below
+  # rather than exceeding it: one target taking its full 5s could starve the
+  # health handler past its own deadline. On 2026-12-12 that killed the
+  # container 77 times while the ingress was slow. It was never out of memory,
+  # the node logged no OOM kill, and every death was the kubelet acting on this
+  # probe.
+  #
+  # 10s clears the 5s module timeout. failureThreshold 6 at the default 10s
+  # period means 60s of sustained failure before a restart, because a restart
+  # does not fix "the targets are slow" and the container recovers on its own
+  # once they answer. Killing a monitoring exporter for being slow widens the
+  # monitoring gap it exists to close.
+  timeoutSeconds: 10
+  failureThreshold: 6
 
 readinessProbe:
   httpGet:
     path: /-/healthy
     port: 9115
-  timeoutSeconds: 5
+  # Matches liveness on timeout for the same reason. The threshold stays at 3:
+  # dropping out of the Service endpoint is harmless and reversible, so there is
+  # no need to tolerate as much before reacting.
+  timeoutSeconds: 10
   failureThreshold: 3
 
 affinity:
