@@ -82,10 +82,19 @@
   gather_facts: false
   become: false
   roles:
-    # metallb and cert_manager must install before k3s_config
-    - metallb
-    - cert_manager
-    - k3s_config
+    # metallb and cert_manager must install before k3s_config.
+    #
+    # Each role carries its own tag as well as the play's `config` tag, so one
+    # chart can be rolled without the other two. Before this, `--tags config`
+    # was the only way in and it dragged cert_manager along, which is why the
+    # 2026-10-17 cert-manager upgrade was abandoned rather than attempted.
+    # `--tags config` still runs all three, unchanged.
+    - role: metallb
+      tags: [config, metallb]
+    - role: cert_manager
+      tags: [config, cert_manager]
+    - role: k3s_config
+      tags: [config, k3s_config]
   vars:
     ansible_python_interpreter: "{{ ansible_playbook_python }}"
   vars_files:
