@@ -75,6 +75,19 @@ readinessProbe:
 
 affinity:
   nodeAffinity:
+    # Prefers medium rather than small, unlike the other monitoring roles.
+    # On lib-potato-04 (small, 2GB, and still behind a USB keystone) the
+    # container was killed 97 times on 2026-12-13, all of them the liveness
+    # probe timing out on /-/healthy rather than anything wrong with blackbox.
+    # The health endpoint shares blackbox's HTTP server with the outbound
+    # probes, and on that node a page fault can block a goroutine on disk for
+    # seconds, so /-/healthy missed even a 10s deadline. A medium node has
+    # 4GB and a disk that is not thrashing, which removes the stall rather
+    # than tolerating it.
+    #
+    # Still only preferred, not required, so losing the pis leaves blackbox
+    # schedulable on a potato instead of unschedulable. x-large stays excluded
+    # below to keep the nuc free.
     preferredDuringSchedulingIgnoredDuringExecution:
       - weight: 100
         preference:
@@ -82,7 +95,7 @@ affinity:
             - key: node_size
               operator: In
               values:
-                - small
+                - medium
     requiredDuringSchedulingIgnoredDuringExecution:
       nodeSelectorTerms:
         - matchExpressions:
