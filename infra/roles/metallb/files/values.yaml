@@ -34,3 +34,18 @@ speaker:
   tolerations:
     - key: "node_size"
       operator: "Exists"
+# Turn off the BGP backend. Chart 0.16.1 defaults frrk8s.enabled to true, which
+# deploys the frr-k8s DaemonSet and with it zebra, bgpd, staticd, bfdd, watchfrr,
+# mgmtd, frr-status, frr-metrics and a statuscleaner, on every node. None of it
+# does anything here: there are no BGPPeers and no BGPAdvertisements, only
+# default-l2adv, and L2 mode needs nothing but the speaker's ARP announcements.
+#
+# It costs about 102MB of resident memory per node. That is the difference
+# between thrashing and not on the three potato servers, which start refaulting
+# the page cache once anonymous memory passes roughly 900MB of their 1917MB.
+# See the memory note on the anon threshold.
+#
+# speaker.frr.enabled is already false by chart default, so the speaker itself
+# never had an FRR sidecar; every FRR process came from this subchart.
+frrk8s:
+  enabled: false
