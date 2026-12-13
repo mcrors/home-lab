@@ -4,6 +4,16 @@ tls-san:
     - {{ master_ip }}
 disable:
   - servicelb
+  # local-path-provisioner is dead weight here. Every PVC in the cluster uses
+  # longhorn (11) or nfs (7) and none uses local-path, and there are zero
+  # local-path PersistentVolumes, so disabling it deletes nothing in use. It
+  # costs ~22MB resident on whichever server runs it, which matters because the
+  # potatoes thrash once anonymous memory passes ~900MB of their 1917MB.
+  #
+  # It also removes a second default StorageClass. local-path and longhorn were
+  # both marked default, which makes the class chosen for a PVC that names none
+  # arbitrary. Longhorn is left as the only default.
+  - local-storage
 node-taint:
     - "node-role.kubernetes.io/control-plane=true:NoSchedule"
 # Leader election is tuned well above the Kubernetes defaults of 15s/10s/2s.
