@@ -26,6 +26,30 @@
     - br_netfilter
     - vxlan
 
+# etcd calls a blocking fsync on every write, and that fsync queues behind
+# whatever writeback is already in flight. The kernel defaults let dirty pages
+# reach vm.dirty_ratio, 20% of 1917MB on a potato, so up to ~383MB can
+# accumulate and then flush as one burst. These disks sustain roughly 35MB/s,
+# making that an ~11 second write storm with etcd waiting behind it, which is
+# past etcd's own 7s request timeout.
+#
+# Capping the dirty set bounds that wait instead of bounding nothing:
+#   64MiB  / 35MB/s = ~1.9s worst case before an fsync can proceed
+#   16MiB background keeps writeback near-continuous so the set stays small
+#
+# Set here rather than in k3s_prereq so it reaches only the three etcd servers.
+# The workers and the nuc keep the defaults, where bulk write throughput is
+# worth more than fsync latency.
+- name: Bound dirty page writeback so etcd fsync does not queue behind it
+  sysctl:
+    name: "{{ item.name }}"
+    value: "{{ item.value }}"
+    state: present
+    reload: yes
+  loop:
+    - { name: vm.dirty_bytes, value: "67108864" }
+    - { name: vm.dirty_background_bytes, value: "16777216" }
+
 - name: Copy K3s service file
   template:
     src: "k3s.service.j2"

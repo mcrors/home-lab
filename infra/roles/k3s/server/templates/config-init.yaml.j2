@@ -41,6 +41,16 @@ kube-scheduler-arg:
     - "leader-elect-lease-duration=45s"
     - "leader-elect-renew-deadline=30s"
     - "leader-elect-retry-period=6s"
+# The cloud-controller-manager holds its own lease and was missed when the two
+# above were set. `error retrieving resource lock
+# kube-system/k3s-cloud-controller-manager` appears throughout the 2026-12-11
+# and 12-12 logs, so it was running the 15s/10s defaults while the other two
+# were tolerant. k3s has no knob for its internal `k3s` and `k3s-etcd` leases,
+# so these three are the whole of what can be tuned.
+kube-cloud-controller-manager-arg:
+    - "leader-elect-lease-duration=45s"
+    - "leader-elect-renew-deadline=30s"
+    - "leader-elect-retry-period=6s"
 # etcd calls a leader election when the leader misses heartbeats for
 # election-timeout. k3s defaults to 5000ms, already generous against etcd's own
 # 1000ms, but still short of what these nodes do: fsync p99 reaches 512ms,
