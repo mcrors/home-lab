@@ -138,8 +138,13 @@ and already alerted on.
   decision removes this conflict rather than working around it: the Pi-hole
   container publishes no HTTP port.
 
-## Before tickets
+## Tickets
 
-Nothing is blocked. The pieces are the `nginx_proxy` role split, the Pi-hole
-standby role, and the Prometheus DNS pin, in that order, since the first creates
-the network the other two attach to.
+Written 2026-12-16 under `issues/`. They run in order, since 01 creates the
+network and the `conf.d` directory the other two attach to.
+
+- `01-split-nginx-out-of-prometheus.md` — ready-for-human, it touches the live
+  reverse proxy
+- `02-standby-pihole-role.md` — needs-info on the UI hostname, the image tag,
+  and the upstream resolver
+- `03-repoint-prometheus-dns.md` — ready-for-agent, one line
