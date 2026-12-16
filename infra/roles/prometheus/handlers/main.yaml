@@ -1,0 +1,7 @@
+---
+
+# A copy of the handler in roles/nginx_proxy, carried here on purpose. A single
+# shared handler would only resolve for roles in the same play as nginx_proxy.
+# See that role's handlers/main.yaml.
+- name: Reload nginx
+  command: docker exec nginx_reverse_proxy nginx -s reload

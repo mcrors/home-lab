@@ -1,0 +1,12 @@
+---
+
+# Registers the Prometheus vhost with the nginx_proxy role by dropping one file
+# into its conf.d. nginx_proxy owns nginx.conf, the certificates and the ports;
+# this role owns only the server blocks that front its own container.
+
+- name: Template the Prometheus vhost into nginx conf.d
+  template:
+    src: prometheus-vhost.conf.j2
+    dest: "{{ nginx_proxy_conf_root }}/conf.d/prometheus.conf"
+    mode: "0644"
+  notify: Reload nginx

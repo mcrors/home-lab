@@ -4,15 +4,9 @@ compose_file_dir: /opt/containers/prometheus
 # by {cluster="..."} (the dotdc Kubernetes set, among others) resolve.
 prometheus_cluster_name: "{{ cluster_name }}"
 
-# Default disk for LVM (change as needed)
-prometheus_disk: "/dev/sda1"  # Change this to your actual disk
-
-prometheus_vg_name: "prometheus_vg"
-
-# Logical volumes and mount points
-prometheus_lvs:
-  - { name: "prometheus", size: "200G", mount: "/mnt/prometheus" }
-  - { name: "nginx", size: "512M", mount: "/mnt/nginx" }
+# The name on the vhost this role drops into nginx conf.d. The *.houli.eu
+# certificate nginx_proxy mounts already covers it.
+prometheus_vhost_name: prometheus.houli.eu
 
 # Retention is a command-line flag only. It has no equivalent in
 # prometheus.yml, so it is set in the compose template.

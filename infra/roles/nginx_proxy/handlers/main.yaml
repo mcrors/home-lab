@@ -1,0 +1,11 @@
+---
+
+# Each role that writes a vhost carries its own copy of this handler. A shared
+# one would only resolve for roles in the same play as nginx_proxy, which would
+# force every future service on this host into the prometheus play.
+#
+# Handlers run at the end of the play, after the service role has started its
+# own container, so the upstream name in the vhost resolves by the time nginx
+# re-reads it.
+- name: Reload nginx
+  command: docker exec nginx_reverse_proxy nginx -s reload

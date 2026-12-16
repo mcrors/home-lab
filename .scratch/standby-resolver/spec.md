@@ -93,6 +93,13 @@ playbook runs `nginx_proxy` first. And a vhost change needs
 `docker exec nginx_reverse_proxy nginx -s reload`, which is a service role
 reaching into another role's container.
 
+A fourth role came out of it on 2026-12-16. `/mnt/nginx` is a logical volume
+the prometheus role created, so running `nginx_proxy` first would have it
+writing into an unmounted directory on a rebuilt host. The volume setup moved to
+a shared `lvm_volumes` role, parameterised and fed from
+`group_vars/prometheus/main.yaml`. Rory chose this over moving the nginx config
+off the volume to `/opt/containers/nginx_proxy`.
+
 One improvement falls out: a Prometheus run stops recreating nginx. Today
 `docker-compose up --force-recreate -d` bounces both containers on every run.
 

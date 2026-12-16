@@ -3,14 +3,11 @@
     path: "{{ compose_file_dir }}"
     state: directory
 
-- name: Setup Volumes
-  import_tasks: volume-setup.yaml
-
 - name: Prometheus Setup
   import_tasks: prometheus.yaml
 
-- name: Nginx Setup
-  import_tasks: nginx.yaml
+- name: Nginx vhost
+  import_tasks: vhost.yaml
 
 - name: Render Docker Compose file
   template:

@@ -1,0 +1,65 @@
+---
+
+# Moved out of roles/prometheus on 2026-12-16. Two roles now write to volumes in
+# this group: prometheus owns /mnt/prometheus and nginx_proxy owns /mnt/nginx.
+# Leaving the volume setup in prometheus meant nginx_proxy had to run after it,
+# and nginx_proxy has to run first so the data_service network exists. A role
+# writing into an unmounted /mnt/nginx has its files hidden the moment the
+# volume is mounted over them.
+
+- name: Fail when the volume group is not configured
+  assert:
+    that:
+      - lvm_disk | length > 0
+      - lvm_vg_name | length > 0
+    fail_msg: >-
+      lvm_volumes was given {{ lvm_volumes | length }} volume(s) but no disk or
+      volume group name. Set lvm_disk and lvm_vg_name in group_vars.
+  when: lvm_volumes | length > 0
+
+- name: Ensure LVM tools are installed
+  package:
+    name: lvm2
+    state: present
+  when: lvm_volumes | length > 0
+
+- name: Create physical volume
+  command: pvcreate {{ lvm_disk }}
+  args:
+    creates: "/dev/{{ lvm_vg_name }}/{{ lvm_volumes[0].name }}"  # Check if first LV exists
+  when: lvm_volumes | length > 0
+
+- name: Create volume group if not exists
+  command: vgcreate {{ lvm_vg_name }} {{ lvm_disk }}
+  args:
+    creates: "/dev/{{ lvm_vg_name }}/{{ lvm_volumes[0].name }}"  # Check if first LV exists
+  when: lvm_volumes | length > 0
+
+- name: Create logical volumes
+  lvol:
+    vg: "{{ lvm_vg_name }}"
+    lv: "{{ item.name }}"
+    size: "{{ item.size }}"
+  loop: "{{ lvm_volumes }}"
+
+- name: Format the logical volumes
+  filesystem:
+    fstype: ext4
+    dev: "/dev/{{ lvm_vg_name }}/{{ item.name }}"
+  loop: "{{ lvm_volumes }}"
+
+- name: Ensure mount points exist
+  file:
+    path: "{{ item.mount }}"
+    state: directory
+    mode: "0755"
+  loop: "{{ lvm_volumes }}"
+
+- name: Ensure logical volumes are mounted and persist in fstab
+  mount:
+    path: "{{ item.mount }}"
+    src: "/dev/{{ lvm_vg_name }}/{{ item.name }}"
+    fstype: ext4
+    state: mounted
+    opts: defaults
+  loop: "{{ lvm_volumes }}"

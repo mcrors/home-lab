@@ -1,0 +1,27 @@
+version: '3.8'
+
+services:
+  nginx:
+    image: nginx:latest
+    container_name: nginx_reverse_proxy
+    volumes:
+      - {{ nginx_proxy_cert_dir }}/fullchain.pem:/etc/nginx/certs/fullchain.pem:ro
+      - {{ nginx_proxy_cert_dir }}/privkey.pem:/etc/nginx/certs/privkey.pem:ro
+      - {{ nginx_proxy_conf_root }}/nginx.conf:/etc/nginx/nginx.conf:ro
+      # The whole directory, not one file onto conf.d/default.conf as before.
+      # Service roles register a vhost by writing into it, so nginx has to see
+      # files that appear after it started.
+      - {{ nginx_proxy_conf_root }}/conf.d:/etc/nginx/conf.d:ro
+    ports:
+      - "80:80"
+      - "443:443"
+    networks:
+      - data_service
+    restart: unless-stopped
+
+# This project creates the network. Service projects on this host declare it
+# external, which is why nginx_proxy runs before them.
+networks:
+  data_service:
+    name: data_service
+    driver: bridge

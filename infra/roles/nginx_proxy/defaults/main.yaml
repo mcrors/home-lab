@@ -1,0 +1,12 @@
+---
+
+nginx_proxy_compose_dir: /opt/containers/nginx_proxy
+
+# The volume lvm_volumes mounts for this role. nginx.conf sits at the root and
+# every service role drops its vhost into conf.d.
+nginx_proxy_conf_root: /mnt/nginx
+
+# Wildcard certificate for *.houli.eu, issued to this host by the certbot role
+# via playbooks/security.yaml. A new vhost needs no certbot work because the
+# name is already covered.
+nginx_proxy_cert_dir: /etc/letsencrypt/live/houli.eu

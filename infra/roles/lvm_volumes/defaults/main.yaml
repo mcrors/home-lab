@@ -1,0 +1,11 @@
+---
+
+# Caller-supplied. The role is a no-op with the empty defaults, so a host that
+# declares nothing gets nothing rather than a half-built volume group.
+#
+# lvm_disk       the block device the volume group is built on
+# lvm_vg_name    the volume group name
+# lvm_volumes    list of { name, size, mount }
+lvm_disk: ""
+lvm_vg_name: ""
+lvm_volumes: []

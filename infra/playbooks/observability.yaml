@@ -33,12 +33,19 @@
     - ../vars/main.yaml
   tags: prometheus
 
+# One play, in this order. nginx_proxy creates the data_service network that
+# the prometheus project declares external, and lvm_volumes mounts /mnt/nginx
+# before nginx_proxy writes into it. Splitting these into separate plays would
+# also hide each role's nginx reload handler from the others.
 - name: Install & Setup Prometheus
   hosts: prometheus
   become: true
   roles:
-    - docker
-    - prometheus
+    - role: docker
+    - role: lvm_volumes
+    - role: nginx_proxy
+      tags: nginx
+    - role: prometheus
   vars_files:
     - ../vars/main.yaml
   tags: prometheus

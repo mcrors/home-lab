@@ -1,7 +1,10 @@
+# Dropped into nginx conf.d by roles/prometheus. nginx_proxy owns nginx.conf,
+# the certificates and the ports.
+
 # HTTP server block for Prometheus
 server {
     listen 80;
-    server_name prometheus.houli.eu;  # Use prometheus domain
+    server_name {{ prometheus_vhost_name }};
 
     # Redirect all HTTP traffic to HTTPS
     return 301 https://$host$request_uri;
@@ -10,7 +13,7 @@ server {
 # HTTPS server block for Prometheus
 server {
     listen 443 ssl;
-    server_name prometheus.houli.eu;  # Use prometheus domain
+    server_name {{ prometheus_vhost_name }};
 
     ssl_certificate /etc/nginx/certs/fullchain.pem;
     ssl_certificate_key /etc/nginx/certs/privkey.pem;

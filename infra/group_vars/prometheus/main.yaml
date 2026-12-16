@@ -1,0 +1,17 @@
+---
+
+# lib-pi-06's storage. Read by the lvm_volumes role, which runs before both
+# nginx_proxy and prometheus so that each writes into a mounted volume.
+#
+# The group holds one host. These lived in roles/prometheus/defaults until the
+# nginx split on 2026-12-16, when a second role started writing to /mnt/nginx.
+lvm_disk: "/dev/sda1"
+lvm_vg_name: "prometheus_vg"
+lvm_volumes:
+  - { name: "prometheus", size: "200G", mount: "/mnt/prometheus" }
+  - { name: "nginx", size: "512M", mount: "/mnt/nginx" }
+
+# Where nginx_proxy keeps nginx.conf and conf.d. Read by every role on this
+# host that registers a vhost, so the path is declared once here rather than
+# repeated in each role's defaults.
+nginx_proxy_conf_root: /mnt/nginx
