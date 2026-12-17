@@ -1,4 +1,4 @@
-Status: needs-info
+Status: ready-for-agent
 Blocked by: 01
 
 # 02: Build the standby Pi-hole role on lib-pi-06
@@ -42,22 +42,27 @@ is in service. Nothing from `customDnsEntries` in
 `infra/roles/pihole/files/dnsmasq.yaml`: eighteen of those twenty names point at
 the in-cluster load balancer and are dead during an outage.
 
-## Why needs-info
+## Decisions
 
-Three things need Rory before this is AFK-ready.
+Settled with Rory on 2026-12-17.
 
-1. **The UI hostname.** `pihole-standby.houli.eu` is the proposal.
+1. **The UI hostname.** `pihole-standby.houli.eu`.
    `pihole-3.houli.eu` would match the cluster naming but reads as a third
-   active instance, which it is not.
-2. **The image tag.** `docker-server/roles/pihole` ran `pihole/pihole:latest`
-   and the chart pins no tag either. Pin an explicit one here. This also settles
-   where the records go: Pi-hole v6 moved configuration to
-   `/etc/pihole/pihole.toml` with `FTLCONF_`-prefixed environment variables,
-   and v5 used `/etc/dnsmasq.d` with the older variables. Confirm the mechanism
-   against the tag actually pinned rather than assuming either.
-3. **The upstream resolver.** Nothing in `infra/roles/pihole/files/values.yaml`
-   or `dnsmasq.yaml` sets one, so the cluster Pi-holes are running on a chart or
-   image default. Set one explicitly here rather than inheriting it.
+   active instance.
+2. **The image tag.** Pin `pihole/pihole:2025.11.1`, the
+   image the cluster Pi-holes run. The repo sets no tag. The cluster gets it
+   from chart 2.35.0, whose app version is 2025.11.1. A comment next to the pin
+   names that chart version, because a chart bump changes the cluster image and
+   leaves the standby behind. 2025.11.1 is a v6 release, so the records go
+   through `/etc/pihole/pihole.toml` and `FTLCONF_`-prefixed environment
+   variables.
+3. **The upstream resolver.** Set explicitly from a new shared variable,
+   `pihole_upstream_dns: [8.8.8.8, 8.8.4.4]`, in a new
+   `infra/group_vars/all/main.yaml`. The compose file renders it as
+   `FTLCONF_dns_upstreams: "{{ pihole_upstream_dns | join(';') }}"`. These are
+   the servers the cluster Pi-holes already use, which come from the chart's
+   `DNS1` and `DNS2` defaults. Pointing the cluster role at the same variable is
+   issue 04.
 
 ## Acceptance
 

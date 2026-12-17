@@ -69,7 +69,10 @@ change rarely, and a standby with one stale entry still beats no off-cluster
 resolver. Accepted on 2026-12-11 as the cost of a much smaller change.
 
 This also drops the idea of making the records a single source of truth rendered
-into both consumers. The cluster Pi-hole deploy is untouched by this effort.
+into both consumers. The cluster Pi-hole deploy is untouched by this effort,
+with one exception added on 2026-12-17: the upstream DNS servers come from one
+shared variable for all three Pi-holes, which issue 04 wires into the cluster
+role.
 
 ## The nginx split
 
@@ -152,6 +155,8 @@ network and the `conf.d` directory the other two attach to.
 
 - `01-split-nginx-out-of-prometheus.md` — ready-for-human, it touches the live
   reverse proxy
-- `02-standby-pihole-role.md` — needs-info on the UI hostname, the image tag,
-  and the upstream resolver
+- `02-standby-pihole-role.md` — ready-for-agent, its open decisions settled on
+  2026-12-17
 - `03-repoint-prometheus-dns.md` — ready-for-agent, one line
+- `04-cluster-pihole-shared-upstream.md` — ready-for-human, it changes the
+  cluster Pi-hole deploy
