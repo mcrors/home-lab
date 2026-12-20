@@ -68,24 +68,30 @@
       Expected one running pod for {{ instance.name }},
       found {{ pihole_pod.resources | length }}.
 
-# FTL passes both probes before it writes cli_pw, so helm's wait and the Running
-# check above do not prove it is ready to authenticate. On 2026-10-04 pihole-2
-# reached Ready at 10:58:51 and cli_pw appeared at 10:59, and the reconcile below
-# failed with "authentication failed". The reconcile reads that file, so wait for
-# the file rather than for the pod. The command always exits 0 so that `until`
-# governs the retries, and the task fails with a readable message if the file
-# never arrives.
-- name: "Wait for FTL to write cli_pw on {{ instance.name }}"
+# FTL passes both probes before its API is up, so helm's wait and the Running
+# check above do not prove the reconcile below can authenticate. FTL writes a
+# new cli_pw when the API starts. The previous pod's cli_pw is still on the
+# persistent volume, so the file's presence proves nothing. On 2026-12-20 FTL
+# spent 80 seconds importing its query history, the old file passed a presence
+# check, and the reconcile failed with "authentication failed".
+#
+# This task performs the reconcile's own login with the current cli_pw, then
+# logs out. The command always exits 0 so that `until` governs the retries.
+- name: "Wait for the FTL API to accept cli_pw on {{ instance.name }}"
   kubernetes.core.k8s_exec:
     kubeconfig: "{{ kubeconfig_path }}"
     namespace: "{{ pihole_namespace }}"
     pod: "{{ pihole_pod.resources[0].metadata.name }}"
     container: pihole
     command: >-
-      sh -c "test -s /etc/pihole/cli_pw && echo present || echo absent"
-  register: pihole_cli_pw
-  until: "'present' in pihole_cli_pw.stdout"
-  retries: 24
+      sh -c 'pw=$(cat /etc/pihole/cli_pw 2>/dev/null);
+      sid=$(curl -s -X POST http://localhost/api/auth -H "Content-Type: application/json"
+      --data "{\"password\":\"$pw\"}" | jq -r ".session.sid // empty" 2>/dev/null);
+      if [ -n "$sid" ]; then curl -s -X DELETE -H "sid: $sid" http://localhost/api/auth >/dev/null;
+      echo authenticated; else echo waiting; fi'
+  register: pihole_api_auth
+  until: "'authenticated' in pihole_api_auth.stdout"
+  retries: 36
   delay: 5
   changed_when: false
 
