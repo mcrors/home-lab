@@ -16,6 +16,9 @@
     release_namespace: "{{ pihole_namespace }}"
     create_namespace: false
     wait: true
+    # The pod becomes Ready only once FTL answers DNS, which took 213 seconds on
+    # 2026-12-20. Helm's default wait is 5 minutes.
+    wait_timeout: 10m
     values_files:
       - "{{ role_path }}/files/values.yaml"
       - "{{ role_path }}/files/dnsmasq.yaml"

@@ -45,15 +45,26 @@ ingress:
   path: /
   pathType: Prefix
 
+# Both probes send a DNS query to FTL. dig exits 0 on any DNS reply and 9 when
+# nothing answers. The chart's default probe piped curl into jq. jq exits 0 on
+# empty input, so that probe passed while FTL was still starting and answered
+# nothing. MetalLB then announced the address of a pod that dropped every query.
+#
+# FTL answers no queries until it has imported its query history. On 2026-12-20
+# pihole-2 imported 428,691 queries and first answered 213 seconds after the
+# container started. The chart has no startupProbe, so the liveness delay has to
+# cover that import. 300 seconds of delay plus 10 failures 10 seconds apart
+# allows 400 seconds before the kubelet restarts the container. A restart would
+# start the import again, so a shorter allowance could loop forever.
 probes:
   liveness:
     type: command
     command:
       - /bin/sh
       - -c
-      - "curl --silent http://localhost/api/info/login | jq 'if (.dns | not) then halt_error(1) end'"
+      - "dig +time=2 +tries=1 @127.0.0.1 pi.hole >/dev/null"
     enabled: true
-    initialDelaySeconds: 60
+    initialDelaySeconds: 300
     failureThreshold: 10
     timeoutSeconds: 5
   readiness:
@@ -61,9 +72,9 @@ probes:
     command:
       - /bin/sh
       - -c
-      - "curl --silent http://localhost/api/info/login | jq 'if (.dns | not) then halt_error(1) end'"
+      - "dig +time=2 +tries=1 @127.0.0.1 pi.hole >/dev/null"
     enabled: true
-    initialDelaySeconds: 60
+    initialDelaySeconds: 10
     failureThreshold: 10
     timeoutSeconds: 5
 
