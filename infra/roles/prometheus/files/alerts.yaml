@@ -82,8 +82,17 @@ groups:
           summary: "Pod not ready: {{ $labels.namespace }}/{{ $labels.pod }}"
           description: "Pod has been Running but not Ready for 15 minutes. Check its readiness probe and container logs."
 
+      # last_terminated_reason describes the most recent termination and keeps its
+      # value until the next one. On its own it fires for days after a single OOM,
+      # and Alertmanager re-sends it on every repeat_interval. The restart counter
+      # limits the alert to the 10 minutes after the kill. cadvisor's
+      # container_oom_events_total cannot replace it: the series dies with the
+      # killed container, and it missed the 2026-12-27 radarr kill.
       - alert: ContainerOOMKilled
-        expr: kube_pod_container_status_last_terminated_reason{reason="OOMKilled"} == 1
+        expr: |
+          increase(kube_pod_container_status_restarts_total[10m]) > 0
+          and on (namespace, pod, container)
+          kube_pod_container_status_last_terminated_reason{reason="OOMKilled"} == 1
         for: 0m
         labels:
           severity: warning
