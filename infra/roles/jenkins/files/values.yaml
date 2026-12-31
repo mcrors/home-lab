@@ -332,3 +332,99 @@ agent:
                   app.kubernetes.io/component: jenkins-controller
                   app.kubernetes.io/instance: jenkins
               topologyKey: kubernetes.io/hostname
+
+# A second pod template on lib-nuc-01, the escape hatch in section 9 of the
+# Jenkins PRD. It inherits the scalar settings from agent above. A pipeline
+# asks for it with the "docker-nuc" label. containerCap above still allows one
+# agent pod at a time across both templates.
+#
+# The containers are listed again here instead of inherited. With the override
+# merge strategy, the Kubernetes plugin lets each container template's
+# resource fields win over the same keys in the yamlTemplate. Inherited dind
+# would keep its 1Gi pi limit whatever the yamlTemplate says. A list here
+# replaces agent.additionalContainers for this template alone.
+#
+# Limits of 4 cores and 4Gi on dind and golang leave the rest of the nuc to
+# its other workloads. Glidepath compiles Go inside dind during the image
+# build and runs go test -race in golang, and each needs about 1Gi.
+additionalAgents:
+  docker-nuc:
+    podName: docker-nuc
+    customJenkinsLabels:
+      - docker-nuc
+
+    # Same images, command and arguments as agent.additionalContainers. Only
+    # the resources differ.
+    additionalContainers:
+      - sideContainerName: dind
+        image:
+          repository: docker
+          tag: "28-dind@sha256:2a232a42256f70d78e3cc5d2b5d6b3276710a0de0596c145f627ecfae90282ac"
+        command: dockerd-entrypoint.sh
+        args: "dockerd --host=tcp://127.0.0.1:2375"
+        privileged: true
+        resources:
+          requests:
+            cpu: 500m
+            memory: 1Gi
+          limits:
+            cpu: "4"
+            memory: 4Gi
+
+      - sideContainerName: docker
+        image:
+          repository: docker
+          tag: "28-cli@sha256:625d9431a9f54c5a2bc90f24f0e1c3d55b1349fd857dd85035f98c2c9acbdd4d"
+        command: cat
+        args: ""
+        TTYEnabled: true
+        resources:
+          requests:
+            cpu: 50m
+            memory: 64Mi
+          limits:
+            cpu: null
+            memory: 256Mi
+
+      # The Go toolchain for go test outside the image build. A Jenkinsfile
+      # selects it with container('golang').
+      - sideContainerName: golang
+        image:
+          repository: golang
+          tag: "1.27@sha256:3e9fdd830830e9c6005d172aefd8a14aa1fd193c9975c6cb244b7810173f6d1a"
+        command: cat
+        args: ""
+        TTYEnabled: true
+        resources:
+          requests:
+            cpu: 500m
+            memory: 1Gi
+          limits:
+            cpu: "4"
+            memory: 4Gi
+
+    # The dind settings the chart cannot express, as in agent.yamlTemplate.
+    yamlTemplate: |-
+      apiVersion: v1
+      kind: Pod
+      spec:
+        containers:
+          - name: dind
+            env:
+              - name: DOCKER_TLS_CERTDIR
+                value: ""
+            volumeMounts:
+              - name: docker-graph-storage
+                mountPath: /var/lib/docker
+        volumes:
+          - name: docker-graph-storage
+            emptyDir: {}
+        affinity:
+          nodeAffinity:
+            requiredDuringSchedulingIgnoredDuringExecution:
+              nodeSelectorTerms:
+                - matchExpressions:
+                    - key: node_type
+                      operator: In
+                      values:
+                        - nuc

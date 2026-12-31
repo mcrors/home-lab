@@ -187,6 +187,7 @@ This is deliberate. Two DinD pods on one pi exhaust memory.
 |---|---|---|---|
 | controller | `node_type=pi` | `node_size=medium` | Keeps the 8 GB pi free for builds. |
 | agent | `node_type=pi` | `node_size=large` | pi-05 holds the most free memory. |
+| agent `docker-nuc` | `node_type=nuc` | none | Builds that need more memory or CPU than a pi has. |
 
 The agent pod also carries a required `podAntiAffinity` against the controller pod, with `topologyKey: kubernetes.io/hostname`. The controller and an agent never share a node.
 
@@ -199,6 +200,8 @@ Builds run on `arm64`. The images are `arm64` only.
 This matches where the images run today. `signal-bridge` runs on the potatoes. All potatoes are `arm64`.
 
 An `arm64` image does not run on `lib-nuc-01`. Section 9 records this risk and the escape hatch.
+
+The `docker-nuc` template runs on `lib-nuc-01`, which is `amd64`. A pipeline selects it with the `docker-nuc` label. It runs the same `dind` and `docker` containers as the pi template, plus a `golang` container. The template lists all three again because an inherited container keeps its pi resource limits whatever the `yamlTemplate` says. Its memory limits are 4 GiB for `dind` and for `golang`, and its CPU limits are 4 cores each, which leaves the rest of the nuc to its other workloads. Glidepath uses it: compiling the pure-Go SQLite driver needs about 800 MB in one process, and `go test -race` about 1 GB. A build on the nuc produces images for both `amd64` and `arm64` with `docker buildx`, because Go cross-compiles with no emulation.
 
 ### Job discovery
 
@@ -427,7 +430,7 @@ The "Add jenkins agent" block is closed by this project:
 | Docker deprecated the unencrypted API | A future `docker` image refuses to start the daemon | The image tag is pinned. Revisit at the next `docker` image bump. |
 | A build exhausts memory on a 4 GB pi | The OOM killer takes the Longhorn instance-manager, not only the build | Memory limits on both agent containers. Anti-affinity from the controller. Concurrency of one. |
 | pi-05 crashes during a build | The build fails | The node preference is soft. The next build lands elsewhere. |
-| Images are `arm64` only | A future image cannot run on `lib-nuc-01` | Add a second pod template on the nuc, selected by an agent label. Not built now. |
+| Images are `arm64` only | A future image cannot run on `lib-nuc-01` | The `docker-nuc` template on the nuc, selected by its agent label. Section 4 records it. |
 | No layer cache | Builds are slow and pull base images each time | Accepted. The self-hosted registry in `TODO.md` is the real fix. |
 | Plugin versions float at restart | An upgrade breaks Jenkins with no change in this repository | Pin the plugin list. Set `initializeOnce: true` once the install is stable. |
 | Scan-based triggers | Up to 15 minutes between a push and a build | Accepted. No public endpoint is available. |
