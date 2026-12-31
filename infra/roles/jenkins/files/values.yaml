@@ -15,6 +15,8 @@ controller:
       keyName: github-pat
     - name: jenkins-credentials
       keyName: dockerhub-token
+    - name: jenkins-credentials
+      keyName: glidepath-kubeconfig
 
   JCasC:
     configScripts:
@@ -35,6 +37,15 @@ controller:
                       username: rhoulihan
                       password: ${jenkins-credentials-dockerhub-token}
                       description: "Docker Hub token for image pushes"
+                  # A secret file, so a Jenkinsfile can bind it straight to
+                  # KUBECONFIG with withCredentials. secretBytes takes base64,
+                  # and the base64 lookup encodes the mounted secret.
+                  - file:
+                      scope: GLOBAL
+                      id: glidepath-kubeconfig
+                      fileName: kubeconfig
+                      secretBytes: ${base64:${jenkins-credentials-glidepath-kubeconfig}}
+                      description: "Kubeconfig for the glidepath deploy service account"
 
       # PRD section 4 (Job discovery). One organization folder replaces the job
       # definitions lost with the old JENKINS_HOME.

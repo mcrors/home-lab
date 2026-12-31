@@ -38,6 +38,7 @@
         admin-password: "{{ vault_jenkins_admin_password }}"
         github-pat: "{{ vault_jenkins_github_token }}"
         dockerhub-token: "{{ vault_jenkins_docker_token }}"
+        glidepath-kubeconfig: "{{ vault_jenkins_glidepath_kubeconfig }}"
   no_log: true
 
 - name: Install/Upgrade jenkins with values.yaml
