@@ -145,11 +145,11 @@ controller:
   # so the chart's four defaults are restated here at the chart's own versions.
   # The six below them are the additions tickets 04 to 06 need.
   installPlugins:
-    - kubernetes:4557.ve746270f672f
+    - kubernetes:4568.v451eb_61b_83ea_
     - workflow-aggregator:608.v67378e9d3db_1
-    - git:5.10.1
-    - configuration-as-code:2121.v86fe99d4b_b_a_b_
-    - github-branch-source:1983.vfa_27ed961853
+    - git:5.11.1
+    - configuration-as-code:2166.v72b_0b_61a_8482
+    - github-branch-source:1989.v8b_98b_d4859b_7
     - docker-workflow:653.v2f2c08eff0ec
     - credentials-binding:728.v902a_273b_8947
     - timestamper:1.30
