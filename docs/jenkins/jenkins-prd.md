@@ -211,6 +211,8 @@ The `Jenkinsfile` in each application repository holds the build steps. The org 
 
 The org folder rescans every 15 minutes. This replaces webhooks. Trigger latency is up to 15 minutes.
 
+**Forks.** The org folder discovers branches and pull requests from the same repository only. It must never discover pull requests from forks. Jenkins runs the `Jenkinsfile` of the branch it builds, and the agent pod holds a privileged DinD sidecar, which is equal to root on its node. A fork pull request would let anyone with a GitHub account run code on the cluster. Only the account owner can push to the repositories, so a build of a branch or a same-repository pull request runs trusted code.
+
 ---
 
 ## 5. Features
@@ -434,6 +436,7 @@ The "Add jenkins agent" block is closed by this project:
 | No layer cache | Builds are slow and pull base images each time | Accepted. The self-hosted registry in `TODO.md` is the real fix. |
 | Plugin versions float at restart | An upgrade breaks Jenkins with no change in this repository | Pin the plugin list. Set `initializeOnce: true` once the install is stable. |
 | Scan-based triggers | Up to 15 minutes between a push and a build | Accepted. No public endpoint is available. |
+| A `Jenkinsfile` from an untrusted person runs | Root on the agent node, and use of every credential in Jenkins | The org folder discovers no fork pull requests. Only the account owner has write access to the repositories. Section 4 records it. |
 
 ### Accepted without mitigation
 
