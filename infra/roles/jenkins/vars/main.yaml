@@ -1,0 +1,11 @@
+---
+
+# The data of the jenkins-credentials Secret. The Secret task writes it, and
+# the Helm task hashes it into a pod annotation. Keeping one definition means
+# the hash always covers exactly what the Secret holds.
+jenkins_credentials:
+  admin-user: "{{ jenkins_admin_user }}"
+  admin-password: "{{ vault_jenkins_admin_password }}"
+  github-pat: "{{ vault_jenkins_github_token }}"
+  dockerhub-token: "{{ vault_jenkins_docker_token }}"
+  glidepath-kubeconfig: "{{ vault_jenkins_glidepath_kubeconfig }}"

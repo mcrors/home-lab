@@ -33,12 +33,7 @@
       metadata:
         name: jenkins-credentials
         namespace: "{{ jenkins_namespace }}"
-      stringData:
-        admin-user: "{{ jenkins_admin_user }}"
-        admin-password: "{{ vault_jenkins_admin_password }}"
-        github-pat: "{{ vault_jenkins_github_token }}"
-        dockerhub-token: "{{ vault_jenkins_docker_token }}"
-        glidepath-kubeconfig: "{{ vault_jenkins_glidepath_kubeconfig }}"
+      stringData: "{{ jenkins_credentials }}"
   no_log: true
 
 - name: Install/Upgrade jenkins with values.yaml
@@ -55,5 +50,17 @@
     # default is helm's 5m0s, and a first install that times out strands the
     # release in pending-install, which needs a manual uninstall before a retry.
     timeout: "15m0s"
-    values_files:
-      - "{{ role_path }}/files/values.yaml"
+    # JCasC reads the credentials only at startup, so the pod carries a hash of
+    # the Secret data. A new token changes the hash and the pod template, and
+    # the upgrade restarts Jenkins. A failed run heals on the next one, because
+    # the hash follows the Secret's content, not whether a task changed.
+    #
+    # values.yaml goes in release_values, not values_files. Without the
+    # helm-diff plugin the module decides whether to upgrade by comparing the
+    # release with values_files alone. Extra release_values would then differ
+    # on every run and cut a new revision each time.
+    release_values: >-
+      {{ lookup('file', role_path ~ '/files/values.yaml') | from_yaml
+         | combine({'controller': {'podAnnotations': {'checksum/jenkins-credentials':
+             jenkins_credentials | to_json(sort_keys=True) | hash('sha256')}}},
+           recursive=True) }}
